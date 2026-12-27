@@ -61,7 +61,10 @@ export function* buildNodes(navigation) {
     }
   }
   nodes.push(...ramps.flatMap(listRampEnds));
-  nodes.push(...navigation.extraNodes.filter((p) => navigation.clear(p, p) && navigation.supported(p, p)));
+  for (const p of navigation.extraNodes) {
+    if (navigation.clear(p, p) && navigation.supported(p, p)) nodes.push(p);
+    yield* pauseWhenSpent(navigation);
+  }
   if (holes.length) nodes.push(...listPitNodes(navigation).filter((p) => navigation.clear(p, p)));
   navigation.nodes = dropTwins(nodes);
 }

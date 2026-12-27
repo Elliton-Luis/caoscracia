@@ -17,6 +17,7 @@ import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
 import { addSawDisc, isDiscAbandoned, listNewDiscCuts } from './saw_disc.js';
 import { bodyScaleOf } from './shrink.js';
+import { bounceOffShell, clipPellet, findShellCrossing } from './bubble_shell.js';
 import { findTouchedUtility, listArmedUtilities, UTILITY_HIT_RADIUS } from './grenade_shots.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
@@ -759,7 +760,19 @@ export class World {
     this.spatialGrid?.add(mesh);
   }
 
+  // A Cola-Tudo presa num Muro que some cai.
+  _releaseStickyOn(box) {
+    const gap = 0.2;
+    for (const g of this.grenades.values()) {
+      if (g.grenadeType !== 'sticky_grenade' || g.stuck?.playerId || !(g.stuck || g.touched)) continue;
+      if (g.x < box.minX - gap || g.x > box.maxX + gap || g.y < box.minY - gap || g.y > box.maxY + gap ||
+          g.z < box.minZ - gap || g.z > box.maxZ + gap) continue;
+      Object.assign(g, { stuck: null, touched: false });
+    }
+  }
+
   removePlacedSolid(mesh, box) {
+    this._releaseStickyOn(box);
     this.placedSolids?.delete(box);
     this._replaceColliders(this.colliders.filter((other) => other !== box));
     const index = this.solidMeshes.indexOf(mesh);
@@ -774,6 +787,49 @@ export class World {
 
   removePlacedTarget(id) {
     this.placedTargets?.delete(id);
+  }
+
+  movePlacedTarget(id, box) {
+    const target = this.placedTargets?.get(id);
+    if (!target) return;
+    target.bounds.min.set(box.minX, box.minY, box.minZ);
+    target.bounds.max.set(box.maxX, box.maxY, box.maxZ);
+    target.hitMesh.position.set((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2, (box.minZ + box.maxZ) / 2);
+    target.hitMesh.updateMatrixWorld(true);
+  }
+
+  // O que já voava quando a Bolha nasceu segue de onde está: a casca não o puxa desde o dono.
+  addBubble(id, center) {
+    for (const flying of [...this.grenades.values(), ...this.rockets.values()]) flying.shellChecked = true;
+    (this.bubbles ??= new Map()).set(id, center);
+  }
+
+  removeBubble(id) {
+    this.bubbles?.delete(id);
+  }
+
+  findShellCrossing(from, to) {
+    return this.bubbles?.size ? findShellCrossing(this.bubbles.values(), from, to) : null;
+  }
+
+  isShielded(from, to) {
+    return this.findShellCrossing(from, to) !== null;
+  }
+
+  isShieldedFrom(point, body) {
+    return this.isShielded(point, { x: body.x, y: body.y + 0.9 * bodyScaleOf(body), z: body.z });
+  }
+
+  clipShot(origin, pellets) {
+    return this.bubbles?.size ? pellets.map((pellet) => clipPellet([...this.bubbles.values()], origin, pellet)) : pellets;
+  }
+
+  // No primeiro passo o trecho parte dos olhos: o cano pode já estar do outro lado da casca.
+  _findShellStop(projectile, from, to, players) {
+    if (!this.bubbles?.size) return null;
+    const shooter = !projectile.shellChecked && players?.get(projectile.shooterId);
+    projectile.shellChecked = true;
+    return this.findShellCrossing(shooter ? { x: shooter.x, y: shooter.y + PLAYER.EYE_HEIGHT, z: shooter.z } : from, to);
   }
 
   // Marca de tiro ou corte no Muro ficaria no ar depois que ele sumisse.
@@ -1559,6 +1615,8 @@ export class World {
 
   _cutWithDisc(r, players, cuts) {
     for (const playerId of listNewDiscCuts(r, players)) {
+      // O disco encostado na casca não corta quem está do outro lado.
+      if (this.isShieldedFrom(r, players.get(playerId))) continue;
       cuts.push([r, playerId]);
       this.addImpactSparks({ x: r.x, y: r.y, z: r.z }, null, 0xef4444, 5);
     }
@@ -1568,11 +1626,8 @@ export class World {
     this._steerRocket(r, dt);
     const stepDist = r.speed * dt;
 
-    const utility = this._detonateOnUtility(r, stepDist);
-    if (utility) return utility;
-
-    const placed = this._collideRocketWithPlaced(r, stepDist);
-    if (placed) return placed.detonation;
+    const reached = this._collideRocketUpToShell(r, stepDist, players);
+    if (reached) return reached.detonation;
 
     const wall = this._collideRocketWithSolids(r, stepDist);
     if (wall) return wall.detonation;
@@ -1589,12 +1644,30 @@ export class World {
     const direct = r.disc ? null : this._detonateOnDirectHit(r, players);
     if (direct) return direct;
 
-    if (shouldDetonateNear(r, players, this.getColliders())) {
+    const reachable = this.bubbles?.size
+      ? new Map([...players].filter(([, player]) => !this.isShieldedFrom(r, player))) : players;
+    if (shouldDetonateNear(r, reachable, this.getColliders())) {
       return { rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: null };
     }
 
     this._trailRocketSmoke(r, dt);
     return this._detonateOutOfBounds(r);
+  }
+
+  // Utilitárias e objetos só valem até a casca; atrás dela o míssil não chega.
+  _collideRocketUpToShell(r, stepDist, players) {
+    const end = { x: r.x + r.dx * stepDist, y: r.y + r.dy * stepDist, z: r.z + r.dz * stepDist };
+    const shell = this._findShellStop(r, r, end, players);
+    const reach = shell
+      ? (shell.point.x - r.x) * r.dx + (shell.point.y - r.y) * r.dy + (shell.point.z - r.z) * r.dz : stepDist;
+    if (reach >= 0) {
+      const utility = this._detonateOnUtility(r, reach);
+      if (utility) return { detonation: utility };
+      const placed = this._collideRocketWithPlaced(r, reach);
+      if (placed) return placed;
+    }
+    if (!shell || !hasLineOfSight(r.x, r.y, r.z, shell.point.x, shell.point.y, shell.point.z, this.getColliders())) return null;
+    return { detonation: { rocket: r, point: shell.point, directHitPlayerId: null } };
   }
 
   _steerRocket(r, dt) {
@@ -1679,6 +1752,7 @@ export class World {
       if (hitPlayerId) break;
       if (!p.alive) continue;
       if (p.id === r.shooterId && (r.knife || r.age < 0.14)) continue;
+      if (this.isShieldedFrom(r, p)) continue;
       const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
       const scale = bodyScaleOf(p);
       const hitHeight = (r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9) * scale;
@@ -1698,6 +1772,7 @@ export class World {
     const touched = findTouchedUtility(this.grenades, r, end);
     if (!touched) return null;
     const { point, grenade } = touched;
+    if (this.isShielded(r, grenade)) return null;
     if (!hasLineOfSight(r.x, r.y, r.z, point.x, point.y, point.z, this.getColliders())) return null;
     return { rocket: r, point, directHitPlayerId: null, directHitGrenadeId: grenade.id };
   }
@@ -1918,6 +1993,12 @@ export class World {
       }
       g.fuse -= dt;
       g.age += dt;
+      // Cola-Tudo grudada: só o pavio corre.
+      if (g.stuck || (g.touched && g.grenadeType === 'sticky_grenade')) {
+        Object.assign(g, { vx: 0, vy: 0, vz: 0, from: null });
+        if (g.fuse <= 0) toDetonate.push({ grenade: g, point: { x: g.x, y: g.y, z: g.z } });
+        continue;
+      }
       if (this.hurricane) applyHurricaneWind(this.hurricane, g, dt);
       g.vy -= 18 * dt;
 
@@ -1928,6 +2009,8 @@ export class World {
       const nextZ = g.z + g.vz * dt;
 
       let bounced = false;
+      // O limite invisível acima da parede quica, mas não segura a Cola-Tudo.
+      let touchedSurface = false;
 
       // 1. Colisão horizontal com obstáculos AABB e limites da arena
       let hitX = Math.abs(nextX) >= maxBound;
@@ -1937,9 +2020,11 @@ export class World {
         if (prevY + r <= box.minY + 0.04 || prevY - r >= box.maxY - 0.04) continue;
         if (nextX + r > box.minX && nextX - r < box.maxX && g.z + r > box.minZ && g.z - r < box.maxZ) {
           hitX = true;
+          touchedSurface = true;
         }
         if (g.x + r > box.minX && g.x - r < box.maxX && nextZ + r > box.minZ && nextZ - r < box.maxZ) {
           hitZ = true;
+          touchedSurface = true;
         }
       }
 
@@ -1969,7 +2054,7 @@ export class World {
           if (g.vy > 0) g.vy = -g.vy * 0.45;
           else Object.assign(g, { x: from.x, z: from.z, vx: -g.vx * 0.52, vz: -g.vz * 0.52 });
           nextY = Math.min(nextY, g.vy < 0 ? ceiling : from.y);
-          bounced = true;
+          bounced = touchedSurface = true;
           continue;
         }
         if (g.x + r < ramp.minX || g.x - r > ramp.maxX || g.z + r < ramp.minZ || g.z - r > ramp.maxZ) {
@@ -1992,7 +2077,7 @@ export class World {
         } else if (g.vy > 0 && prevY <= box.minY + 0.15 && nextY + r >= box.minY) {
           nextY = box.minY - r;
           g.vy = -g.vy * 0.45;
-          bounced = true;
+          bounced = touchedSurface = true;
         }
       }
 
@@ -2008,6 +2093,10 @@ export class World {
       } else {
         g.y = nextY;
       }
+
+      const shell = this._findShellStop(g, from, g, players);
+      if (shell) bounceOffShell(g, shell);
+      g.from = from;
 
       // 3. Impacto direto das granadas de lançadores (MGL / Recursão) em jogadores rivais
       if (g.directImpactDamage > 0 && players && onDirectHit) {
@@ -2040,7 +2129,12 @@ export class World {
         g.touched = true;
         if (config.sticks) this._stickToWall(g, from, { x: hitX, z: hitZ }, r);
       }
-      const shatters = g.grenadeType === 'molotov' && (bounced || nextY <= floorY);
+      if (g.grenadeType === 'sticky_grenade' && !shell && (touchedSurface || nextY <= floorY)) {
+        g.touched = true;
+        // Encosta na face: é por ela que se sabe que o Muro sumiu debaixo da granada.
+        if (touchedSurface) this._stickToWall(g, from, { x: hitX, z: hitZ }, r);
+      }
+      const shatters = g.grenadeType === 'molotov' && (bounced || shell || nextY <= floorY);
       if (bounced && !shatters && !settles && onBounce) {
         onBounce(g);
       }

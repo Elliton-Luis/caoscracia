@@ -144,6 +144,8 @@ export function admitPiercingShot(game, shooterId, config, pellets) {
   const travelled = path.slice(1).reduce((sum, point, i) => sum + measureDistance(path[i], point), 0);
   if (!(travelled <= config.maxRange + RANGE_SLACK)) return rejected;
   if (bounces.length) return isClearBouncePath(path, colliders) ? { config, pellets } : rejected;
+  // A casca da Bolha não é parede: nenhum trecho do tiro a cruza.
+  if (path.slice(1).some((point, i) => game.world.isShielded?.(path[i], point))) return rejected;
   const [from] = path;
   if (hasLineOfSight(from.x, from.y, from.z, to.x, to.y, to.z, colliders)) return { config, pellets };
   if (!isChargedToPierce(config) || !isSingleThinWall(from, to, colliders, config.wallPierce.maxThickness)) return rejected;

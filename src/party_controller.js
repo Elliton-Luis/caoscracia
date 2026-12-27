@@ -133,6 +133,11 @@ export class PartyController {
     if (this.game.placed) blastItems(this.game.placed, center, radius, () => METEOR_ITEM_DAMAGE, null);
   }
 
+  _reachable(point, hits) {
+    const { players, world } = this.game;
+    return hits.filter(({ playerId }) => !world.isShieldedFrom?.(point, players.get(playerId)));
+  }
+
   _hurt({ playerId, amount, cause }) {
     const player = this.game.players.get(playerId);
     if (!player?.alive || player.spawnProtectionTimer > 0) return;
@@ -184,7 +189,7 @@ export class PartyController {
     const point = this.meteors.get(id);
     if (!point) return;
     this.meteors.delete(id);
-    for (const hit of meteorHits(this.game.players.values(), point, this.game.world.getColliders())) {
+    for (const hit of this._reachable(point, meteorHits(this.game.players.values(), point, this.game.world.getColliders()))) {
       this._hurt({ ...hit, cause: 'Meteoro' });
     }
     this._blastPlacedItems(point, METEOR_RADIUS);
@@ -196,7 +201,9 @@ export class PartyController {
     const hits = potatoHits(this.game.players.values(), holder, this.game.world.getColliders());
     // Morte direta: ignora a Segunda Chance e o Presente de Despedida.
     this.game._hostKillPlayer(holder, holder, { weaponName: POTATO_NAME });
-    for (const hit of hits) this._hurt({ ...hit, cause: POTATO_NAME });
+    for (const hit of this._reachable({ x: holder.x, y: holder.y + 0.9, z: holder.z }, hits)) {
+      this._hurt({ ...hit, cause: POTATO_NAME });
+    }
     this._blastPlacedItems({ x: holder.x, y: holder.y + 0.9, z: holder.z }, POTATO_BLAST_RADIUS);
   }
 }

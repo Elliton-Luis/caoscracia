@@ -438,6 +438,32 @@ export class AudioEngine {
     noise.stop(now + 0.14);
   }
 
+  // Dois "có" curtos, com a afinação caindo.
+  playChickenCluck(sourcePos = null) {
+    if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 4, 40, () => this.playChickenCluck(null));
+      return;
+    }
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const volume = 0.16 * this.masterVolume * this._spatialGain;
+    [760, 620].forEach((frequency, index) => {
+      const start = ctx.currentTime + index * 0.07;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'sawtooth';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.55, start + 0.06);
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.065);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.07);
+    });
+  }
+
   playBounce(sourcePos = null) {
     if (!this.sfxEnabled) return;
     if (sourcePos) {

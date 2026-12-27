@@ -1579,3 +1579,29 @@ h2 {
     font-size: 13px;
   }
 }
+
+#sticky-warning {
+  position: fixed;
+  left: 50%;
+  top: 30%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 10px 22px;
+  border: 3px solid #f5d0fe;
+  border-radius: 6px;
+  background: rgba(162, 28, 175, 0.92);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: sticky-pulse 0.4s steps(2) infinite;
+}
+
+#sticky-warning.hidden {
+  display: none;
+}
+
+@keyframes sticky-pulse {
+  50% { background: rgba(220, 38, 38, 0.95); }
+}

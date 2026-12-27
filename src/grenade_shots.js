@@ -1,5 +1,6 @@
 // Regras dos tiros, explosões e ventos sobre os utilitários. Não conhece o Game nem a rede.
 import { hasLineOfSight } from './physics.js';
+import { isCarried } from './sticky.js';
 
 export const UTILITY_HIT_RADIUS = 0.28;
 export const UTILITY_ARM_SECONDS = 0.25;
@@ -18,7 +19,8 @@ const subtract = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const length = (v) => Math.hypot(v.x, v.y, v.z);
 
 export function listArmedUtilities(grenades) {
-  return [...grenades.values()].filter(isArmed);
+  // A Cola-Tudo presa a alguém não é alvo: o tiro fere a pessoa.
+  return [...grenades.values()].filter((grenade) => isArmed(grenade) && !isCarried(grenade));
 }
 
 export function findTouchedUtility(grenades, from, to) {
@@ -84,19 +86,19 @@ export function collectShotReactions(pellets, grenades, { damage, maxPellets, or
   }));
 }
 
-function listUtilitiesInReach(grenades, colliders, center, radius, excludeId = null) {
+function listUtilitiesInReach(grenades, colliders, center, radius, excludeId = null, isShielded = null) {
   const reached = [];
   for (const grenade of grenades.values()) {
     const distance = length(subtract(grenade, center));
-    if (grenade.id === excludeId || !(distance <= radius)) continue;
+    if (grenade.id === excludeId || !(distance <= radius) || isCarried(grenade) || isShielded?.(center, grenade)) continue;
     if (!hasLineOfSight(center.x, center.y, center.z, grenade.x, grenade.y, grenade.z, colliders)) continue;
     reached.push({ grenade, distance });
   }
   return reached;
 }
 
-export function collectBlastReactions(grenades, colliders, { center, radius, damageAt, excludeId }) {
-  return listUtilitiesInReach(grenades, colliders, center, radius, excludeId).map(({ grenade, distance }) => {
+export function collectBlastReactions(grenades, colliders, { center, radius, damageAt, excludeId, isShielded }) {
+  return listUtilitiesInReach(grenades, colliders, center, radius, excludeId, isShielded).map(({ grenade, distance }) => {
     const damage = Math.round(damageAt(distance));
     const away = distance > 0.001 ? scaleVector(subtract(grenade, center), 1 / distance) : { x: 0, y: 1, z: 0 };
     return { grenade, damage, gain: liftPush(away, damage * PUSH_PER_DAMAGE) };
@@ -104,8 +106,8 @@ export function collectBlastReactions(grenades, colliders, { center, radius, dam
 }
 
 // Vento, impulso e puxão: empurram sem dano, por isso nunca estouram.
-export function collectForceReactions(grenades, colliders, { center, radius, computeGain }) {
-  return listUtilitiesInReach(grenades, colliders, center, radius)
+export function collectForceReactions(grenades, colliders, { center, radius, computeGain, isShielded }) {
+  return listUtilitiesInReach(grenades, colliders, center, radius, null, isShielded)
     .map(({ grenade }) => ({ grenade, damage: 0, gain: computeGain(grenade) }));
 }
 
@@ -163,6 +165,8 @@ export function applyUtilityPushes(grenades, pushes) {
     const grenade = grenades.get(push?.id);
     if (!grenade || !FIELDS.every((field) => Number.isFinite(push[field]))) continue;
     for (const field of FIELDS) grenade[field] = push[field];
+    // Empurrada, a Cola-Tudo presa numa superfície se solta.
+    if (grenade.stuck && !grenade.stuck.playerId) Object.assign(grenade, { stuck: null, touched: false });
     grenade.group.position.set(push.x, push.y, push.z);
   }
 }

@@ -1452,7 +1452,7 @@ export const EFFECTS = {
 
 // Utilitários arremessáveis (o jogador escolhe 2 para usar nas teclas [Q] e [Z]):
 export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex',
-  'frog_mine', 'c4', 'instant_wall', 'trampoline'];
+  'frog_mine', 'c4', 'instant_wall', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb'];
 export const DEFAULT_UTILITIES = ['frag', 'flash'];
 
 export const GRENADES = {
@@ -1613,6 +1613,52 @@ export const GRENADES = {
     fuse: 4,
     throwSpeed: 13,
     color: 0x1d3fa8,
+  },
+  decoy: {
+    id: 'decoy',
+    name: 'Boneco de Posto',
+    icon: '🕺',
+    summary: 'Uma cópia sua que marca o rival que atirar nela · 30s recarga',
+    placed: true,
+    cooldown: 30,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0xf472b6,
+  },
+  sticky_grenade: {
+    id: 'sticky_grenade',
+    name: 'Cola-Tudo',
+    icon: '🩹',
+    summary: 'Gruda no rival ou na parede e explode em 2s · 30s recarga',
+    cooldown: 30,
+    fuse: 4,
+    throwSpeed: 18,
+    radius: 4.5,
+    damage: 90,
+    color: 0xd946ef,
+    explosionColor: 0xe879f9,
+  },
+  bubble: {
+    id: 'bubble',
+    name: 'Bolha',
+    icon: '🫧',
+    summary: 'Cúpula de 5s que para tiros e explosões · 40s recarga',
+    placed: true,
+    cooldown: 40,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x7dd3fc,
+  },
+  chicken_bomb: {
+    id: 'chicken_bomb',
+    name: 'Galinha-Bomba',
+    icon: '🐔',
+    summary: 'Corre atrás do rival mais próximo e explode · 35s recarga',
+    placed: true,
+    cooldown: 35,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0xfafafa,
   },
   // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, só dá hitkill no centro 100%)
   mgl: {

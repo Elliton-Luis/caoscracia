@@ -1,5 +1,6 @@
 // Host: tiros, golpes, projéteis e explosões sobre os objetos colocados, e a explosão da Mina e da C4.
 import { GRENADES } from './config.js';
+import { isDecoyProtected, markDecoyAttacker } from './decoy.js';
 import { creditDamage } from './lottery_shot.js';
 import { MSG } from './network/protocol.js';
 import { hasLineOfSight } from './physics.js';
@@ -12,12 +13,19 @@ const RANGE_SLACK = 4;
 const EXPLOSION_COLOR = 0xf97316;
 const SELF_DAMAGE_FACTOR = 0.55;
 const SWING_TOLERANCE = 0.75;
+// A Galinha anda: o acerto do convidado chega atrasado em relação a ela.
+const MOVING_HIT_TOLERANCE = 1.5;
 const STRIKE_HEIGHT = 1.3;
 
-export function hurtItem(placed, item, damage, attackerId) {
+// isHit: tiro, golpe ou projétil, que marcam quem cai no Boneco.
+export function hurtItem(placed, item, damage, attackerId, isHit = false) {
   const amount = Math.round(damage);
-  if (!(amount > 0) || !placed.items.has(item.id)) return;
   const { health: full, blast, solid } = PLACED_TYPES[item.itemType];
+  if (!(amount > 0) || !full || !placed.items.has(item.id)) return;
+  if (item.itemType === 'decoy') {
+    if (isDecoyProtected(placed.game, item, attackerId)) return;
+    if (isHit) markDecoyAttacker(placed.game, item, attackerId);
+  }
   const wasCracked = item.health < full / 2;
   item.health -= amount;
   if (item.health <= 0) {
@@ -38,14 +46,17 @@ function canSee(placed, from, item, target) {
   return hasLineOfSight(from.x, from.y, from.z, target.x, target.y, target.z, others);
 }
 
-export function blastItems(placed, center, radius, damageAt, attackerId) {
+// directPoint: onde o projétil bateu; só o objeto tocado ali marca quem atirou.
+export function blastItems(placed, center, radius, damageAt, attackerId, directPoint = null) {
   for (const item of [...placed.items.values()]) {
     if (!placed.items.has(item.id)) continue;
     const box = placedBox(item);
     const distance = distanceToBox(center, box);
     const sightPoint = PLACED_TYPES[item.itemType].solid ? closestPointOnBox(center, box) : boxCenter(box);
-    if (distance > radius || !canSee(placed, center, item, sightPoint)) continue;
-    hurtItem(placed, item, damageAt(distance), attackerId);
+    if (distance > radius || placed.game.world.isShielded?.(center, sightPoint) ||
+        !canSee(placed, center, item, sightPoint)) continue;
+    const isHit = Boolean(directPoint) && distanceToBox(directPoint, box) <= HIT_TOLERANCE;
+    hurtItem(placed, item, damageAt(distance), attackerId, isHit);
   }
 }
 
@@ -63,7 +74,7 @@ export function explodeItem(placed, item, attackerId, point) {
   const reactions = game._collectBlastUtilityReactions(point, radius, damageAt);
   for (const victim of game.players.values()) {
     const distance = Math.hypot(victim.x - point.x, victim.y + 0.9 - point.y, victim.z - point.z);
-    if (!victim.alive || distance > radius) continue;
+    if (!victim.alive || distance > radius || game.world.isShieldedFrom?.(point, victim)) continue;
     const amount = Math.round(damageAt(distance) * (victim.id === attackerId ? SELF_DAMAGE_FACTOR : 1));
     game._hostProcessHit(attackerId, victim.id, amount, false, true,
       ...creditDamage(item.id, null, GRENADES[item.itemType].name));
@@ -72,8 +83,12 @@ export function explodeItem(placed, item, attackerId, point) {
   game._hostReactUtilities(reactions, attackerId);
 }
 
-const findItemAt = (placed, point) =>
-  [...placed.items.values()].find((item) => distanceToBox(point, placedBox(item)) <= HIT_TOLERANCE);
+function findItemAt(placed, { hitPoint, hitPlacedId }) {
+  const moving = placed.items.get(hitPlacedId);
+  if (moving && PLACED_TYPES[moving.itemType].moves) return distanceToBox(hitPoint, placedBox(moving)) <= MOVING_HIT_TOLERANCE ? moving : undefined;
+  return [...placed.items.values()].find((item) =>
+    PLACED_TYPES[item.itemType].health && distanceToBox(hitPoint, placedBox(item)) <= HIT_TOLERANCE);
+}
 
 export function shootItems(placed, shooterId, weaponCfg, pellets, damageAtDistance) {
   if (!placed.items.size || weaponCfg.explosive || weaponCfg.isGrenadeLauncher) return;
@@ -84,13 +99,15 @@ export function shootItems(placed, shooterId, weaponCfg, pellets, damageAtDistan
     if ((pellet.hitPlayerId && !pellet.piercedPlayers?.length) || pellet.hitRocketId || pellet.hitGrenadeId || !pellet.hitPoint) continue;
     // O tiro que ricocheteia fere o objeto em cada quique, além do ponto final.
     for (const point of [...(pellet.bouncePoints ?? []), pellet.hitPoint]) {
-      const item = findItemAt(placed, point);
+      // O objeto que anda só vem marcado no ponto final.
+      const hitPlacedId = point === pellet.hitPoint ? pellet.hitPlacedId : undefined;
+      const item = findItemAt(placed, { hitPoint: point, hitPlacedId });
       if (!item || !shooter || Math.hypot(shooter.x - item.x, shooter.y - item.y, shooter.z - item.z) >
           weaponCfg.maxRange + RANGE_SLACK) continue;
       totals.set(item, (totals.get(item) ?? 0) + damageAtDistance(pellet.distance || 0));
     }
   }
-  for (const [item, damage] of totals) hurtItem(placed, item, damage, shooterId);
+  for (const [item, damage] of totals) hurtItem(placed, item, damage, shooterId, true);
 }
 
 // A bolinha fere o objeto pelo dano base, sem o ajuste por distância; os outros, como nas explosões. Com o ganho por quique.
@@ -101,7 +118,7 @@ const impactDamage = (placed, rocket, weaponCfg, point) =>
 export function bounceRocketOnItem(placed, rocket, weaponCfg, point, itemId) {
   const item = placed.items.get(itemId);
   if (item && rocket.damage > 0 && !weaponCfg?.windImpulse) {
-    hurtItem(placed, item, impactDamage(placed, rocket, weaponCfg, point), rocket.shooterId);
+    hurtItem(placed, item, impactDamage(placed, rocket, weaponCfg, point), rocket.shooterId, true);
   }
 }
 
@@ -113,7 +130,7 @@ export function hitItemsWithRocket(placed, rocket, weaponCfg, point, attackerId)
   const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
   const full = direct ? impactDamage(placed, rocket, weaponCfg, point) : placed.game._rocketBlastDamage(rocket, point);
   const damageAt = (distance) => (direct ? full : full * Math.max(0.25, 1 - (distance / radius) * 0.75));
-  blastItems(placed, source, radius, damageAt, attackerId);
+  blastItems(placed, source, radius, damageAt, attackerId, point);
 }
 
 export function strikeItems(placed, attacker, cfg, isSkill, direction) {
@@ -127,14 +144,14 @@ export function strikeItems(placed, attacker, cfg, isSkill, direction) {
   const minDot = cfg.swingType === 'thrust' ? 0.72 : 0.42;
   const eye = { x: attacker.x, y: attacker.y + STRIKE_HEIGHT, z: attacker.z };
   for (const item of [...placed.items.values()]) {
-    if (!placed.items.has(item.id)) continue;
+    if (!placed.items.has(item.id) || !PLACED_TYPES[item.itemType].health) continue;
     const near = closestPointOnBox(eye, placedBox(item));
     const distance = Math.hypot(near.x - eye.x, near.y - eye.y, near.z - eye.z);
     if (distance > reach || !canSee(placed, eye, item, near)) continue;
     const dot = ((near.x - eye.x) * direction.x + (near.y - eye.y) * direction.y + (near.z - eye.z) * direction.z) /
       (distance || 1);
     if (!isAround && distance > 0.01 && dot < minDot) continue;
-    hurtItem(placed, item, damage, attacker.id);
+    hurtItem(placed, item, damage, attacker.id, true);
   }
 }
 
@@ -143,9 +160,11 @@ export function hitItemsWithThrown(placed, from, point, reach, damage, attackerI
   for (const item of [...placed.items.values()]) {
     if (!placed.items.has(item.id) || alreadyHit.has(item.id)) continue;
     const box = placedBox(item);
-    if (distanceToBox(point, box) > reach || !canSee(placed, from, item, closestPointOnBox(from, box))) continue;
+    const near = closestPointOnBox(from, box);
+    if (distanceToBox(point, box) > reach || placed.game.world.isShielded?.(from, near) ||
+        !canSee(placed, from, item, near)) continue;
     alreadyHit.add(item.id);
-    hurtItem(placed, item, damage, attackerId);
+    hurtItem(placed, item, damage, attackerId, true);
   }
 }
 

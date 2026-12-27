@@ -4,6 +4,10 @@ export const PLACED_TYPES = {
   c4: { health: 30, lifetime: 45, limit: 1, half: 0.18, height: 0.36, centered: true, blast: { damage: 110, radius: 5 } },
   instant_wall: { health: 300, lifetime: 12, limit: 1, width: 3.6, height: 2.4, thickness: 0.35, solid: true },
   trampoline: { health: 60, lifetime: 15, limit: 1, half: 0.9, height: 0.35 },
+  decoy: { health: 60, lifetime: 15, limit: 1, half: 0.32, height: 1.8 },
+  // Sem vida: a Bolha não é alvo, só para o que cruza a casca.
+  bubble: { lifetime: 5, limit: 1, half: 0, height: 0 },
+  chicken_bomb: { health: 25, lifetime: 8, limit: 1, half: 0.32, height: 0.75, blast: { damage: 75, radius: 3.5 }, moves: true },
 };
 
 // Só há colisão alinhada aos eixos: o Muro vira em passos de 90 graus.

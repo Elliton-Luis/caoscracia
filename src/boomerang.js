@@ -77,7 +77,8 @@ function advance(game, flight, owner, dt) {
       x: position.x + direction.x * step, y: position.y + direction.y * step, z: position.z + direction.z * step,
     };
     flight.traveled += step;
-    const clear = hasLineOfSight(position.x, position.y, position.z, next.x, next.y, next.z, game.world.getColliders());
+    const clear = !game.world.isShielded?.(position, next) &&
+      hasLineOfSight(position.x, position.y, position.z, next.x, next.y, next.z, game.world.getColliders());
     if (clear) Object.assign(position, next);
     if (!clear || flight.traveled >= WEAPONS[flight.weaponId].skill.range) flight.returning = true;
     return false;
@@ -88,7 +89,11 @@ function advance(game, flight, owner, dt) {
   const distance = Math.hypot(gap.x, gap.y, gap.z);
   if (distance <= step + CATCH_REACH) return true;
   for (const axis of ['x', 'y', 'z']) direction[axis] = gap[axis] / distance;
-  for (const axis of ['x', 'y', 'z']) position[axis] += direction[axis] * step;
+  const next = { ...position };
+  for (const axis of ['x', 'y', 'z']) next[axis] += direction[axis] * step;
+  // A Bolha corta a volta: o voo acaba ali e a arma reaparece na mão.
+  if (game.world.isShielded?.(position, next)) return true;
+  Object.assign(position, next);
   return false;
 }
 
@@ -102,6 +107,7 @@ function hitRivals(game, ownerId, flight, from) {
     const scale = bodyScaleOf(victim);
     if (Math.hypot(position.x - victim.x, position.z - victim.z) > PLAYER.RADIUS * scale + HIT_REACH) continue;
     if (position.y < victim.y - 0.2 || position.y > victim.y + 2 * scale) continue;
+    if (game.world.isShieldedFrom?.(from, victim)) continue;
     if (!hasLineOfSight(from.x, from.y, from.z, victim.x, victim.y + CHEST_HEIGHT * scale, victim.z,
       game.world.getColliders())) continue;
     hits.add(victim.id);

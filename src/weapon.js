@@ -301,6 +301,7 @@ export class Weapon {
           hitPlayerId: null,
           hitRocketId: closestRocketHit.object.userData.rocketId ?? null,
           hitGrenadeId: closestRocketHit.object.userData.grenadeId ?? null,
+          ...(closestRocketHit.object.userData.placedId ? { hitPlacedId: closestRocketHit.object.userData.placedId } : {}),
           isHead: false,
           hitZone: null,
           distance: closestRocketDist,

@@ -26,9 +26,9 @@ export class PlayerShadows {
     parent.add(this.mesh);
   }
 
-  update(players, getGroundBelow) {
+  update(players, getGroundBelow, decoys = []) {
     let used = 0;
-    for (const player of players.values()) {
+    for (const player of [...players.values(), ...decoys]) {
       // Sombra de jogador invisível entregaria a posição dele.
       if (!player.alive || player.chaosInvisible || player.cloakInvisible || used === CAPACITY) continue;
       // Jogador remoto não sincroniza `grounded`; `airborne` vem da velocidade vertical recebida.

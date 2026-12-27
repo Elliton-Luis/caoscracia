@@ -113,7 +113,7 @@ function traceLotteryBullets(game, shooter, cfg, aim) {
     origin, direction, game.world.spatialGrid || game.world.getSolidMeshes(), game._listShotTargetMeshes(shooter.id), true,
     game.world.getGrenadeHitMeshes(game.world.getRocketHitMeshes()), null, getRicochetLimit(cfg, game._chaosEffects),
   );
-  return createShotMessage(shooter.id, LOTTERY_ID, origin, pellets).pellets;
+  return createShotMessage(shooter.id, LOTTERY_ID, origin, game.world.clipShot?.(origin, pellets) ?? pellets).pellets;
 }
 
 // Roda em todas as máquinas com o efeito que o host decidiu.

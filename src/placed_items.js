@@ -1,12 +1,15 @@
 // Objetos fixos das utilitárias de colocar: estado em todas as máquinas, criados e removidos pelo host.
 import { PLAYER } from './config.js';
 import { MSG } from './network/protocol.js';
+import { followChicken, receiveChickenMove } from './chicken.js';
+import { listDecoyShadows, stepLiveViews } from './live_item_view.js';
 import { distanceToBox, PLACED_TYPES, placedBox, snapYaw } from './placed_item_shapes.js';
 import { ejectFromWalls, launchFromTrampolines } from './placed_items_bodies.js';
 import { detonateC4, updateDetonatorHud } from './placed_items_detonator.js';
 import { isSpotFree, MINE_FUSE, stepMinesAndWalls, WALL_WAIT_SECONDS } from './placed_items_host.js';
 import { animatePlacedView, attachPlacedView, crackPlacedView, detachPlacedView } from './placed_items_view.js';
 import { bodyScaleOf } from './shrink.js';
+import { clearStickyGrenades, receiveStick, stepStickyGrenades } from './sticky.js';
 
 const GUEST_REST_SECONDS = 3;
 const GRENADE_RADIUS = 0.14;
@@ -25,6 +28,8 @@ export class PlacedItems {
     this.items = new Map();
     this.pending = [];
     this.detonatorReady = false;
+    this.stickySeconds = null;
+    this.wilting = [];
   }
 
   has(id) {
@@ -82,7 +87,7 @@ export class PlacedItems {
     };
     this.items.set(id, item);
     this.game.world.removeGrenade(id);
-    attachPlacedView(this.game.world, item);
+    attachPlacedView(this.game.world, item, this.game);
     if (type.solid && item.health < type.health / 2) crackPlacedView(this.game.world, item);
   }
 
@@ -90,7 +95,7 @@ export class PlacedItems {
     const item = this.items.get(id);
     if (!item) return;
     this.items.delete(id);
-    detachPlacedView(this.game.world, item, broken);
+    detachPlacedView(this.game.world, item, broken, this.wilting);
   }
 
   remove(id, broken = false) {
@@ -121,10 +126,12 @@ export class PlacedItems {
       this.pushLocalPlayerOut(msg.itemType);
     }
     else if (msg.type === MSG.PLACED_REMOVE) this.drop(msg.id, msg.broken);
+    else if (msg.type === MSG.GRENADE_STICK) receiveStick(this.game, msg);
     else {
       const item = this.items.get(msg.id);
       if (!item) return;
       if (msg.type === MSG.PLACED_TRIGGER) item.triggerLeft = MINE_FUSE;
+      if (msg.type === MSG.PLACED_MOVE) receiveChickenMove(item, msg);
       if (msg.type === MSG.PLACED_HURT) {
         item.health = msg.health;
         crackPlacedView(this.game.world, item);
@@ -144,7 +151,14 @@ export class PlacedItems {
   step(dt) {
     for (const item of this.items.values()) animatePlacedView(item, dt, MINE_FUSE);
     if (this.game.isHost && !this.game._matchEnded) stepMinesAndWalls(this, dt);
+    for (const item of this.items.values()) if (PLACED_TYPES[item.itemType].moves) followChicken(this, item, dt);
+    stepLiveViews(this, dt);
+    stepStickyGrenades(this);
     updateDetonatorHud(this);
+  }
+
+  decoyShadows() {
+    return listDecoyShadows(this.items);
   }
 
   moveBody(body, radius = PLAYER.RADIUS * bodyScaleOf(body), height = PLAYER.HEIGHT * bodyScaleOf(body)) {
@@ -178,6 +192,8 @@ export class PlacedItems {
     for (const id of [...this.items.keys()]) this.drop(id);
     this.pending = [];
     this.removeFlying(() => true);
+    clearStickyGrenades(this);
+    for (const ghost of this.wilting.splice(0)) ghost.dispose();
     updateDetonatorHud(this);
   }
 }

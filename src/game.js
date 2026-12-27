@@ -26,6 +26,7 @@ import { grenadeLaunch } from './grenade_launch.js';
 import { PlacedItems } from './placed_items.js';
 import { explodeInFlight, pressDetonator } from './placed_items_detonator.js';
 import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeItems } from './placed_items_damage.js';
+import { findStickyBlastPoint } from './sticky.js';
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { ChargeHum } from './charge_hum.js';
@@ -71,7 +72,7 @@ const EVENTS_WITHOUT_WORLD = new Set([
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
   MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PARTY_STATE, MSG.PING, MSG.PONG,
-  MSG.PLACED_ADD, MSG.PLACED_HURT, MSG.PLACED_REMOVE, MSG.PLACED_TRIGGER,
+  MSG.PLACED_ADD, MSG.PLACED_HURT, MSG.PLACED_REMOVE, MSG.PLACED_TRIGGER, MSG.PLACED_MOVE, MSG.GRENADE_STICK,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
@@ -2045,7 +2046,7 @@ export class Game {
     }
     this.players.clear();
     this.localPlayer = null;
-    this.world?.playerShadows?.update(this.players, this.world.findGroundBelow);
+    this.world?.playerShadows?.update(this.players, this.world.findGroundBelow, this.placed.decoyShadows());
   }
 
   _addRemotePlayer({
@@ -2527,6 +2528,8 @@ export class Game {
       case MSG.PLACED_HURT:
       case MSG.PLACED_REMOVE:
       case MSG.PLACED_TRIGGER:
+      case MSG.PLACED_MOVE:
+      case MSG.GRENADE_STICK:
       case MSG.PLACED_DETONATE: {
         this.placed.receive(peerId, msg);
         break;
@@ -2810,7 +2813,7 @@ export class Game {
         if (!target) continue;
         if (directHitPlayerId === id) {
           this.world.company.hit(id, rocket.damage);
-        } else if (!rocket.isPellet) {
+        } else if (!rocket.isPellet && !this.world?.isShieldedFrom?.(point, target)) {
           const distance = Math.hypot(target.x - point.x, target.y + 1.15 - point.y, target.z - point.z);
           if (distance <= rocket.splashRadius && hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14,
               point.z - rocket.dz * 0.14, target.x, target.y + 1.15, target.z, this.world.getColliders())) {
@@ -2821,7 +2824,7 @@ export class Game {
     }
     const hunter = weaponCfg?.sawDisc ? null : this.world.hunter;
     if (hunter && weaponCfg && (directHitPlayerId === HUNTER_ID ||
-        (hunter.contains(point.x, point.y, point.z, rocket.splashRadius) &&
+        (hunter.contains(point.x, point.y, point.z, rocket.splashRadius) && !this.world?.isShieldedFrom?.(point, hunter) &&
           hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
             hunter.x, hunter.y + 1.45, hunter.z, this.world.getColliders())))) {
       if (weaponCfg.utilityImpact === 'glue') hunter.slowTime = Math.max(hunter.slowTime, weaponCfg.glueDuration);
@@ -2909,7 +2912,7 @@ export class Game {
         victim.y + 0.9 - point.y,
         victim.z - point.z
       );
-      if (dist <= radius) {
+      if (dist <= radius && !this.world?.isShieldedFrom?.(point, victim)) {
         const falloff = Math.max(0.25, 1 - (dist / radius) * 0.75);
         const selfFactor = victim.id === attackerId ? 0.5 : 1;
         const dmg = Math.round(effectiveRocketDamage * falloff * selfFactor);
@@ -2938,7 +2941,8 @@ export class Game {
       if (!player.alive) continue;
       const center = { x: player.x, y: player.y + (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.HEIGHT) * 0.5, z: player.z };
       const direct = player.id === directHitPlayerId;
-      if (!direct && Math.hypot(center.x - point.x, center.y - point.y, center.z - point.z) >= rocket.splashRadius) continue;
+      if (!direct && (Math.hypot(center.x - point.x, center.y - point.y, center.z - point.z) >= rocket.splashRadius ||
+        this.world?.isShieldedFrom?.(point, player))) continue;
       impulses.push({
         playerId: player.id,
         ...computeWindPush(rocket, point, center, { radius: rocket.splashRadius, strength, direct, yaw: player.yaw || 0 }),
@@ -2961,6 +2965,7 @@ export class Game {
       for (const p of candidates) {
         if (!p?.alive || p.id === rocket.shooterId || p.spawnProtectionTimer > 0) continue;
         if (p !== direct && (Math.hypot(p.x - point.x, p.y + 0.8 - point.y, p.z - point.z) > rocket.splashRadius ||
+            this.world?.isShieldedFrom?.(point, p) ||
             !hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
               p.x, p.y + 0.8, p.z, this.world.getColliders()))) continue;
         this._emitOddWeaponEffect({ kind: cfg.utilityImpact, targetId: p.id, weaponId: cfg.id });
@@ -2988,7 +2993,7 @@ export class Game {
           const dy = point.y - projectile.y;
           const dz = point.z - projectile.z;
           const d = Math.hypot(dx, dy, dz);
-          if (d < 0.1 || d > rocket.splashRadius ||
+          if (d < 0.1 || d > rocket.splashRadius || this.world?.isShielded?.(point, projectile) ||
               !hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
                 projectile.x, projectile.y, projectile.z, this.world.getColliders())) continue;
           const strength = (group === 'rocket' ? 19 : 13) / d;
@@ -3001,7 +3006,7 @@ export class Game {
       const shooter = this.players.get(rocket.shooterId);
       if (shooter?.alive && shooter.deaths === rocket.ownerDeaths && !detonatedById &&
           Math.hypot(shooter.x - point.x, shooter.y + 0.5 - point.y, shooter.z - point.z) <= rocket.splashRadius &&
-          hasLineOfSight(shooter.x, shooter.y + 0.5, shooter.z,
+          !this.world?.isShieldedFrom?.(point, shooter) && hasLineOfSight(shooter.x, shooter.y + 0.5, shooter.z,
             point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14, this.world.getColliders())) {
         this._hostHeal(shooter, cfg.healAmount);
       }
@@ -3033,7 +3038,7 @@ export class Game {
       const dy = source.y - centerY;
       const dz = source.z - player.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (player.id !== directHitPlayerId && (dist >= rocket.splashRadius ||
+      if (player.id !== directHitPlayerId && (dist >= rocket.splashRadius || this.world?.isShieldedFrom?.(source, player) ||
         !hasLineOfSight(source.x, source.y, source.z, player.x, centerY, player.z, colliders))) continue;
       if (cfg.utilityImpact === 'glue') {
         event.glued.push(player.id);
@@ -3173,7 +3178,7 @@ export class Game {
     const dy = center.y - y;
     const dz = center.z - player.z;
     const distance = Math.hypot(dx, dy, dz);
-    if (distance > cfg.splashRadius || !hasLineOfSight(center.x, center.y, center.z, player.x, y, player.z, this.world.getColliders())) return;
+    if (distance > cfg.splashRadius || this.world?.isShieldedFrom?.(center, player) || !hasLineOfSight(center.x, center.y, center.z, player.x, y, player.z, this.world.getColliders())) return;
     // Converge para o centro sem arremessar o alvo para o outro lado.
     const blend = Math.min(1, dt * 11);
     const speedScale = Math.min(4, cfg.pullAcceleration / (11 * Math.max(distance, 1)));
@@ -3306,6 +3311,12 @@ export class Game {
     if (bullet === 'treacherous') {
       this._hostBackfire(shooterId, weaponCfg);
       return;
+    }
+    // O corte do disco já obedeceu à Bolha em voo; o ponto dele não sai dos olhos do dono.
+    const shooterBody = weaponCfg.sawDisc ? null : this.players.get(shooterId);
+    if (shooterBody) {
+      const eyeHeight = shooterBody.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
+      pellets = this.world.clipShot?.({ x: shooterBody.x, y: shooterBody.y + eyeHeight, z: shooterBody.z }, pellets) ?? pellets;
     }
     if (weaponCfg.wallPierce) {
       const shot = admitPiercingShot(this, shooterId, weaponCfg, pellets);
@@ -3453,7 +3464,7 @@ export class Game {
         for (const victim of this.players.values()) {
           if (!victim.alive || victim.id === shooterId) continue;
           const dist = Math.hypot(victim.x - pt.x, victim.y + 0.9 - pt.y, victim.z - pt.z);
-          if (dist <= radius) {
+          if (dist <= radius && !this.world?.isShieldedFrom?.(pt, victim)) {
             const splash = Math.max(8, Math.round(22 * (1 - dist / radius)));
             this._hostProcessHit(shooterId, victim.id, splash, false, false, weaponCfg.id);
           }
@@ -3475,7 +3486,7 @@ export class Game {
       let best = cfg.chain.range;
       for (const player of this.players.values()) {
         if (!player.alive || player.spawnProtectionTimer > 0 || used.has(player.id)) continue;
-        if (areAllies(this.players.get(shooterId), player)) continue;
+        if (areAllies(this.players.get(shooterId), player) || this.world?.isShieldedFrom?.(from, player)) continue;
         const to = this._weaponEffectCenter(player);
         const distance = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
         if (distance >= best || !hasLineOfSight(from.x, from.y, from.z, to.x, to.y, to.z, this.world.getColliders())) continue;
@@ -4095,7 +4106,7 @@ export class Game {
           this.world.updateConfettiMarkers(this.players, this._gameTimeMs, this._chaosEffects.traceShooter, this.localPlayer?.id);
           this.objective.updateLeaderMarker();
           this.objective.zone.updateView();
-          this.world.playerShadows.update(this.players, this.world.findGroundBelow);
+          this.world.playerShadows.update(this.players, this.world.findGroundBelow, this.placed.decoyShadows());
           this.world.updateLanterns?.(this.camera, this.players.values());
           this.world.updateWater?.(this.camera);
           this._updateFirstPersonWeaponSprite(frameDt);
@@ -4822,6 +4833,7 @@ export class Game {
       this.placed.settle(grenade, point);
       return;
     }
+    if (cfg.id === 'sticky_grenade') point = findStickyBlastPoint(this, grenade, point);
 
     if (cfg.id === 'flash') {
       const ev = {
@@ -4898,6 +4910,7 @@ export class Game {
         if (!player.alive) continue;
         const center = { x: player.x, y: player.y + 0.9, z: player.z };
         if (Math.hypot(center.x - point.x, center.y - point.y, center.z - point.z) > cfg.radius) continue;
+        if (this.world?.isShieldedFrom?.(point, player)) continue;
         impulses.push({ playerId: player.id, ...computeImpulsePush(point, center, cfg) });
       }
       const ev = {
@@ -4913,6 +4926,7 @@ export class Game {
       this.net.broadcastEvent(ev);
       this._hostReactUtilities(collectForceReactions(this.world.grenades, this.world.getColliders(), {
         center: point, radius: cfg.radius, computeGain: (other) => computeImpulsePush(point, other, cfg),
+        isShielded: (from, to) => this.world?.isShielded?.(from, to),
       }), grenade.shooterId);
       return;
     }
@@ -4922,7 +4936,7 @@ export class Game {
       for (const player of this.players.values()) {
         if (!player.alive) continue;
         const dist = Math.hypot(player.x - point.x, player.y + 0.9 - point.y, player.z - point.z);
-        if (dist <= cfg.radius) {
+        if (dist <= cfg.radius && !this.world?.isShieldedFrom?.(point, player)) {
           this._hostHeal(player, cfg.healAmount);
         }
       }
@@ -4948,7 +4962,7 @@ export class Game {
         const dy = point.y + 0.5 - (player.y + 0.9);
         const dz = point.z - player.z;
         const dist = Math.hypot(dx, dy, dz);
-        if (dist > cfg.radius) continue;
+        if (dist > cfg.radius || this.world?.isShieldedFrom?.(point, player)) continue;
         const factor = Math.max(0.4, 1 - dist / cfg.radius);
         const len = Math.max(0.5, dist);
         const strength = cfg.pullStrength * factor;
@@ -4994,7 +5008,7 @@ export class Game {
     for (const victim of this.players.values()) {
       if (!victim.alive) continue;
       const dist = Math.hypot(victim.x - point.x, victim.y + 0.9 - point.y, victim.z - point.z);
-      if (dist <= cfg.radius) {
+      if (dist <= cfg.radius && !this.world?.isShieldedFrom?.(point, victim)) {
         const selfFactor = victim.id === grenade.shooterId ? 0.55 : 1;
         const dmg = Math.round(this._grenadeSplashDamage(cfg, dist) * selfFactor);
         if (dmg > 0) {
@@ -5004,7 +5018,7 @@ export class Game {
             dmg,
             false,
             true,
-            ...(isMgl ? ['grenade_launcher', 'Lança-Granadas MGL'] : creditDamage(grenade.id, null, 'Granada'))
+            ...(isMgl ? ['grenade_launcher', 'Lança-Granadas MGL'] : creditDamage(grenade.id, null, cfg.id === 'sticky_grenade' ? cfg.name : 'Granada'))
           );
         }
       }
@@ -5042,7 +5056,9 @@ export class Game {
   }
 
   _collectBlastUtilityReactions(center, radius, damageAt, excludeId = null) {
-    return collectBlastReactions(this.world.grenades, this.world.getColliders(), { center, radius, damageAt, excludeId });
+    return collectBlastReactions(this.world.grenades, this.world.getColliders(), {
+      center, radius, damageAt, excludeId, isShielded: (from, to) => this.world?.isShielded?.(from, to),
+    });
   }
 
   _hostShootUtilities(shooterId, weaponCfg, pellets, origin) {
@@ -5064,7 +5080,8 @@ export class Game {
       const computeGain = cfg.windImpulse
         ? (grenade) => computeWindPush(rocket, point, grenade, { radius, strength: cfg.windImpulse })
         : (grenade) => computeGravityPull(grenade, source);
-      return collectForceReactions(this.world.grenades, colliders, { center: source, radius, computeGain });
+      const isShielded = (from, to) => this.world?.isShielded?.(from, to);
+      return collectForceReactions(this.world.grenades, colliders, { center: source, radius, computeGain, isShielded });
     }
     if (!(rocket.damage > 0)) return [];
     let hits = [];
@@ -5088,11 +5105,13 @@ export class Game {
 
     for (let i = 0; i < stage.count; i++) {
       const ang = (i / stage.count) * Math.PI * 2 + (stage.name === 'small' ? 0.5 : 0);
-      const pt = {
+      const spread = {
         x: Math.max(-maxBound, Math.min(maxBound, center.x + Math.cos(ang) * stage.spread)),
         y: Math.max(0.25, center.y),
         z: Math.max(-maxBound, Math.min(maxBound, center.z + Math.sin(ang) * stage.spread)),
       };
+      // A onda não atravessa a casca da Bolha para estourar do outro lado.
+      const pt = this.world?.findShellCrossing?.(center, spread)?.point ?? spread;
 
       const ev = {
         type: MSG.GRENADE_EXPLODE,
@@ -5111,7 +5130,7 @@ export class Game {
       for (const victim of this.players.values()) {
         if (!victim.alive) continue;
         const dist = Math.hypot(victim.x - pt.x, victim.y + 0.9 - pt.y, victim.z - pt.z);
-        if (dist > stage.radius) continue;
+        if (dist > stage.radius || this.world?.isShieldedFrom?.(pt, victim)) continue;
 
         const dmg = this._recursionSplashDamage(stage, dist);
         const selfFactor = victim.id === shooterId ? 0.5 : 1;
@@ -5139,6 +5158,7 @@ export class Game {
         z: point.z + Math.sin(angle) * r,
       });
       if (Math.abs(floor.y - point.y) > 0.8) continue;
+      if (this.world?.isShielded?.(point, floor)) continue;
       if (hasLineOfSight(point.x, point.y + 0.3, point.z, floor.x, floor.y + 0.3, floor.z, colliders)) flames.push(floor);
     }
     this._firePatches.set(id, { id, point, remaining: duration, shooterId, flames, nextFlame: 0, nextDamage: 0.25 });
@@ -5175,6 +5195,7 @@ export class Game {
       for (const player of this.players.values()) {
         if (!player.alive || player.y < point.y - 0.8 || player.y > point.y + 1.7) continue;
         if (Math.hypot(player.x - point.x, player.z - point.z) > cfg.radius) continue;
+        if (this.world?.isShieldedFrom?.(point, player)) continue;
         if (!hasLineOfSight(point.x, point.y + 0.35, point.z, player.x, player.y + 0.6, player.z, colliders)) continue;
         this._hostProcessHit(shooterId, player.id, cfg.damage, false, true, ...creditDamage(patch.id, cfg.id, cfg.name));
       }
@@ -5297,7 +5318,7 @@ export class Game {
         vy: 0,
       });
 
-      if (local?.alive && dist <= msg.radius) {
+      if (local?.alive && dist <= msg.radius && !this.world.isShieldedFrom?.(msg.point, local)) {
         // Verifica se o jogador está olhando na direção da flash
         const toFlashX = msg.point.x - local.x;
         const toFlashZ = msg.point.z - local.z;
@@ -5993,17 +6014,18 @@ export class Game {
       origin, shooter: local, players: this.players,
       colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
     })).map((pellet) => pierceThinWall(this, { config: cfg, origin, pellet, targetMeshes }));
+    const stopped = this.world.clipShot?.(origin, pellets) ?? pellets;
 
-    this._drawShotImpacts(_tracerStart, pellets, cfg);
-    this.ropes.showShot(local.id, cfg, pellets);
-    if (cfg.hook) startHookPull(local, pellets[0], cfg);
+    this._drawShotImpacts(_tracerStart, stopped, cfg);
+    this.ropes.showShot(local.id, cfg, stopped);
+    if (cfg.hook) startHookPull(local, stopped[0], cfg);
 
-    this.weapon.recordShot(hitsRival(pellets, local, this.players));
-    const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, pellets, cfg.charge ? this.weapon.releasedCharge : undefined);
+    this.weapon.recordShot(hitsRival(stopped, local, this.players));
+    const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, stopped, cfg.charge ? this.weapon.releasedCharge : undefined);
     this.net.broadcastEvent(shotMsg);
 
     if (this.isHost) {
-      this._hostResolveShotDamage(local.id, cfg, pellets, origin);
+      this._hostResolveShotDamage(local.id, cfg, stopped, origin);
     }
   }
 

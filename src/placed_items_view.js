@@ -1,6 +1,7 @@
 // Modelos dos objetos colocados: uma malha por objeto, com geometria e material no cache do mundo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attachLiveView, detachLiveView, isLiveItem } from './live_item_view.js';
 import { boxCenter, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
 
 const C4_LIFT = 0.14;
@@ -69,7 +70,7 @@ const MODELS = {
   instant_wall_cracked: () => wallParts(true), trampoline: () => trampolineParts(),
 };
 
-function buildGeometry(parts) {
+export function buildGeometry(parts) {
   const pieces = parts.map(({ size, position, color, tilt }) => {
     const geometry = new THREE.BoxGeometry(...size);
     geometry.rotateZ(tilt);
@@ -108,7 +109,8 @@ function findSurfaceNormal(point, colliders) {
   return normal;
 }
 
-export function attachPlacedView(world, item) {
+export function attachPlacedView(world, item, game) {
+  if (isLiveItem(item)) return attachLiveView(world, item, game);
   const material = world._getCachedMat('placed', () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const mesh = new THREE.Mesh(modelGeometry(world, item.itemType), material);
   mesh.position.set(item.x, item.y, item.z);
@@ -136,7 +138,8 @@ export function attachPlacedView(world, item) {
   else world.addPlacedTarget(item.id, hit, box);
 }
 
-export function detachPlacedView(world, item, broken) {
+export function detachPlacedView(world, item, broken, wilting) {
+  if (isLiveItem(item)) return detachLiveView(world, item, broken, wilting);
   const { mesh, hit, box } = item.view;
   world.scene.remove(mesh);
   if (PLACED_TYPES[item.itemType].solid) world.removePlacedSolid(hit, box);

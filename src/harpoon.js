@@ -24,7 +24,8 @@ export function admitHarpoonShot(game, shooterId, config, pellets) {
     if (!victim || !shooter) return pellet;
     const eye = computeEyePoint(shooter);
     const distance = Math.hypot(victim.x - shooter.x, victim.y - shooter.y, victim.z - shooter.z);
-    const reaches = distance <= config.maxRange + RANGE_SLACK && seesBody(eye, victim, game.world.getColliders());
+    const reaches = distance <= config.maxRange + RANGE_SLACK && !game.world.isShieldedFrom?.(eye, victim) &&
+      seesBody(eye, victim, game.world.getColliders());
     return reaches ? pellet : { ...pellet, hitPlayerId: null };
   });
 }
@@ -71,7 +72,7 @@ function keepsPull(game, player) {
   const shooter = game.players.get(pull.shooterId);
   if (!shooter?.alive || shooter.weaponId !== pull.weaponId) return false;
   const chest = { x: player.x, y: player.y + (PLAYER.HEIGHT / 2) * bodyScaleOf(player), z: player.z };
-  if (!seesBody(chest, shooter, game.world.getColliders())) return false;
+  if (game.world.isShieldedFrom?.(chest, shooter) || !seesBody(chest, shooter, game.world.getColliders())) return false;
   Object.assign(pull, { x: shooter.x, y: shooter.y + (PLAYER.HEIGHT / 2) * bodyScaleOf(shooter), z: shooter.z });
   return true;
 }

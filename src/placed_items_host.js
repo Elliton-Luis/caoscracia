@@ -1,4 +1,5 @@
 // Regras do host a cada passo: duração, Mina de Sapo e Muro à espera de lugar.
+import { advanceRouteSearch, stepChicken } from './chicken.js';
 import { PLAYER } from './config.js';
 import { MSG } from './network/protocol.js';
 import { hasLineOfSight } from './physics.js';
@@ -16,6 +17,7 @@ const WALL_CLEARANCE = 0.25;
 
 export function stepMinesAndWalls(placed, dt) {
   for (const item of [...placed.items.values()]) stepItem(placed, item, dt);
+  advanceRouteSearch(placed);
   for (const waiting of [...placed.pending]) {
     waiting.wait -= dt;
     const { item } = waiting;
@@ -40,7 +42,9 @@ function stepItem(placed, item, dt) {
   // Uma explosão neste mesmo passo pode já ter removido o objeto.
   if (!placed.items.has(item.id)) return;
   item.age += dt;
-  if (item.triggerLeft !== null) {
+  if (PLACED_TYPES[item.itemType].moves) {
+    stepChicken(placed, item, dt);
+  } else if (item.triggerLeft !== null) {
     item.triggerLeft -= dt;
     if (item.triggerLeft > 0) return;
     placed.remove(item.id);
@@ -61,6 +65,7 @@ function findMineTarget(game, mine) {
     const centerY = player.y + 0.9 * bodyScaleOf(player);
     return Math.hypot(player.x - mine.x, player.z - mine.z) <= MINE_REACH &&
       Math.abs(centerY - mine.y) <= MINE_HEIGHT_REACH &&
+      !game.world.isShieldedFrom({ x: mine.x, y: mine.y + 0.3, z: mine.z }, player) &&
       hasLineOfSight(mine.x, mine.y + 0.3, mine.z, player.x, centerY, player.z, colliders);
   });
 }

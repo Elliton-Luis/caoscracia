@@ -100,6 +100,7 @@ export class UI {
       shieldStatusText: document.getElementById('shield-status-text'),
       shieldStatusFill: document.getElementById('shield-status-fill'),
       rouletteNotice: document.getElementById('roulette-notice'),
+      stickyWarning: document.getElementById('sticky-warning'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
       utilSlot0: document.getElementById('util-slot-0'),
@@ -1728,6 +1729,13 @@ export class UI {
     if (this.el.flashbangOverlay) {
       this.el.flashbangOverlay.style.opacity = Math.max(0, Math.min(1, opacity)).toFixed(3);
     }
+  }
+
+  setStickyCountdown(seconds) {
+    const warning = this.el.stickyWarning;
+    if (!warning) return;
+    warning.classList.toggle('hidden', seconds === null);
+    if (seconds !== null) warning.textContent = `COLA-TUDO EM VOCÊ! ${seconds.toFixed(1)}s`;
   }
 
   setDetonatorReady(ready) {

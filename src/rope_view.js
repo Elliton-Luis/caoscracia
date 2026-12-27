@@ -71,7 +71,8 @@ export class Ropes {
       const target = this.game.players.get(rope.targetId);
       if (!target?.alive) return false;
       const gap = Math.hypot(target.x - shooter.x, target.y - shooter.y, target.z - shooter.z);
-      if (gap <= rope.stopDistance + 0.2 || !seesBody(_from, target, this.game.world.getColliders())) return false;
+      if (gap <= rope.stopDistance + 0.2 || this.game.world.isShieldedFrom?.(_from, target) ||
+          !seesBody(_from, target, this.game.world.getColliders())) return false;
       _to.set(target.x, target.y + CHEST_HEIGHT, target.z);
     } else {
       _to.copy(rope.point);
