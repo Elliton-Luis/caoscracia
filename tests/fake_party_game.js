@@ -5,6 +5,7 @@ import { Game } from '../src/game.js';
 import { MSG } from '../src/network/protocol.js';
 import { StateInterpolator, SyncScheduler } from '../src/network/sync.js';
 import { RuleVoteRound } from '../src/rule_vote.js';
+import { ScopeAim } from '../src/scope_aim.js';
 import { Weapon } from '../src/weapon.js';
 
 function stub(values = {}) {
@@ -71,7 +72,7 @@ function createPeer(t, id, created) {
   const game = Object.assign(Object.create(Game.prototype), {
     isHost: false, inMatch: false, running: false, _roomMode: 'democracy', _matchObjective: 'deathmatch',
     _matchEnded: false, _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
-    nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),
+    nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _scopeAim: new ScopeAim(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),
     _chaosEffects: {}, _chaosPhysics: PLAYER, _bannedWeapons: new Set(), _swapCooldowns: new Map(),
     _hostLastShotTime: new Map(), _hostAmmo: new Map(), _firePatches: new Map(), _smokeClouds: new Map(),
     _pendingExplosions: [], _mapVotes: new Map(), _lobbyPlayers: new Map(), _lobbyPhase: null, _weaponRequestSeq: 0,

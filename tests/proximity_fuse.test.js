@@ -5,6 +5,7 @@ import { GRENADES, WEAPONS, WEAPON_LIST } from '../src/config.js';
 import { Game } from '../src/game.js';
 import { shouldDetonateNear } from '../src/proximity_fuse.js';
 import { World } from '../src/world.js';
+import { ScopeAim } from '../src/scope_aim.js';
 
 // O centro do jogador fica em y + 0,9: com o projétil nessa altura, a distância é só horizontal.
 const CENTER_HEIGHT = 0.9;
@@ -255,6 +256,7 @@ function hostDamage(weaponId, victimDistance, extra = {}) {
   const cfg = WEAPONS[weaponId];
   const hits = [];
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost: true,
     world: { company: null, hunter: null, getColliders: () => [] },
     players: makePlayers(makePlayer('v', victimDistance, 0)),

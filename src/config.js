@@ -494,6 +494,7 @@ export const WEAPONS = {
     spread: 0.065, // Muito imprecisa sem mirar (obriga usar luneta com brilho!)
     adsSpread: 0, // 100% de precisão quando mirando
     adsFov: 26,
+    zoomFov: 11, // Segundo nível da luneta
     tracerDuration: 0.14,
     tracerSpeed: 280,
     tracerColor: 0x93c5fd,

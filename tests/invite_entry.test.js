@@ -11,6 +11,7 @@ import { MATCH, PLAYER, WEAPONS } from '../src/config.js';
 import { StateInterpolator, SyncScheduler } from '../src/network/sync.js';
 import { RuleVoteRound } from '../src/rule_vote.js';
 import { Weapon } from '../src/weapon.js';
+import { ScopeAim } from '../src/scope_aim.js';
 
 const PEER_MODULE = 'data:text/javascript,export default function Peer(...args) { return new globalThis.FakePeer(...args); }';
 register(`data:text/javascript,export async function resolve(name, context, next) { return name === 'peerjs'
@@ -131,6 +132,7 @@ function openPage(t, { path = `/arena/?room=${CODE}`, profile, storage = createS
   const joins = [];
   const preview = { on: false };
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost: false, inMatch: false, running: false, _roomMode: 'democracy', _matchObjective: 'deathmatch',
     _matchEnded: false, _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),

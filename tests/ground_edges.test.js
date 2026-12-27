@@ -7,6 +7,7 @@ import { Game } from '../src/game.js';
 import { buildCollidersFromMap, stepPlayerPhysics } from '../src/physics.js';
 import { Player } from '../src/player.js';
 import { World } from '../src/world.js';
+import { ScopeAim } from '../src/scope_aim.js';
 import { openMap } from './fake_party_game.js';
 import { distanceToBox, isInRect, isStandingRoom } from './map_sightlines.js';
 
@@ -136,6 +137,7 @@ function corpseHeight(t, { x, y, local = false }) {
   const victim = new Player({ id: 'v', name: 'v', isLocal: false });
   Object.assign(victim, { x, y, z: 0 });
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     scene, mapData: map, world: new World(scene, map), players: new Map([['v', victim]]),
     localPlayer: local ? victim : null, isHost: false, inMatch: false, _chaosEffects: {}, _localDeathRagdoll: null,
     _skillCooldowns: new Map(), _lastUtilityThrowAt: new Map(), _grenadeCooldowns: {},

@@ -728,35 +728,6 @@ function drawWeaponPixelArt64(weaponId) {
     px(38, 18, 2, 2, '#5c3418');
     px(42, 18, 2, 2, '#5c3418');
     px(46, 18, 2, 2, '#5c3418');
-  } else if (weaponId === 'sniper' || weaponId === 'rifle') {
-    // Sniper 64px: coronha tática, receptor pesado, luneta telescópica detalhada, cano longo + freio de boca
-    // Coronha
-    px(1, 15, 13, 8, '#2b3036');
-    px(3, 14, 11, 3, '#495057'); // Apoio de bochecha
-    px(4, 18, 6, 3, '#171a1c'); // Recorte tático
-    // Empunhadura
-    px(14, 20, 4, 8, '#212529');
-    px(13, 25, 4, 4, '#212529');
-    // Receptor + carregador
-    px(14, 13, 18, 7, '#495057');
-    px(15, 13, 16, 2, '#7b848c');
-    px(23, 20, 7, 7, '#27272a');
-    px(24, 21, 5, 5, '#3b4148');
-    // Guarda-mão + bipé dobrado
-    px(32, 14, 14, 5, '#343a40');
-    px(34, 15, 10, 1, '#5c646c');
-    // Cano super longo + freio de boca
-    px(46, 14, 14, 3, '#2b3036');
-    px(46, 14, 14, 1, '#6c757d');
-    px(60, 13, 3, 5, '#343a40'); // Freio de boca
-    // Luneta telescópica
-    px(19, 10, 2, 3, '#212529');
-    px(27, 10, 2, 3, '#212529');
-    px(14, 7, 21, 4, '#1f2328');
-    px(16, 7, 17, 1, '#6c757d');
-    px(13, 6, 4, 6, '#2b3036'); // Ocular
-    px(33, 6, 5, 6, '#2b3036'); // Objetiva
-    px(37, 7, 1, 4, '#3b82f6'); // Reflexo lente
   } else if (weaponId === 'ak47') {
     // AK-47 64px: coronha madeira, receptor escuro, carregador banana curvo, guarda-mão madeira, tubo de gás
     // Coronha de madeira

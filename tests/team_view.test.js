@@ -12,6 +12,7 @@ import { RuleVoteRound } from '../src/rule_vote.js';
 import { TEAM_COLORS } from '../src/teams.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
+import { ScopeAim } from '../src/scope_aim.js';
 
 // Import dinâmico: sem o módulo, só os testes dele falham.
 const viewModule = await import('../src/team_view.js').catch((error) => ({ loadError: error }));
@@ -114,6 +115,7 @@ function createPeer(t, id) {
     getGroundBelow: (p) => ({ x: p.x, y: 0, z: p.z }),
   };
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost: false, inMatch: false, running: false, _roomMode: 'democracy', _matchObjective: 'deathmatch',
     _matchEnded: false, _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),

@@ -21,6 +21,7 @@ import { applyNearMiss } from './near_miss.js';
 import { teamName } from './team_view.js';
 import { adjustChaosMovement, getLovePull, getRicochetLimit, isBlinkHidden, modifyChaosDamage, trimBouncePoints } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
+import { isShotFromOtherPlayer, ScopeAim } from './scope_aim.js';
 import { HUNTER_ID, HUNTER_NAME } from './hunter.js';
 import { CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, CRYSTAL_BOSS_NAME, GHOST_ID } from './company.js';
 import { hasLineOfSight, stepPlayerPhysics } from './physics.js';
@@ -263,6 +264,7 @@ export class Game {
     this._fpReloadDrop = 0;
     this._fpFlashTimer = 0;
     this._isAiming = false;
+    this._scopeAim = new ScopeAim();
     this._arsenalOpen = false;
 
     // Métricas de diagnóstico (F3)
@@ -475,7 +477,7 @@ export class Game {
         this._performMeleeSkill();
         return;
       }
-      this._setAiming(!this._isAiming);
+      this._setAiming(this._scopeAim.cycle(this._isAiming, this.weapon.config));
     };
 
     this.input.onArsenalTogglePressed = () => {
@@ -1044,6 +1046,7 @@ export class Game {
 
   _setAiming(aiming) {
     const next = Boolean(aiming && this.localPlayer?.alive);
+    if (!next) this._scopeAim.release();
     if (this._isAiming === next) return;
     this._isAiming = next;
     if (this.localPlayer) this.localPlayer.isAiming = next;
@@ -1326,6 +1329,7 @@ export class Game {
     this._mapVoteTimer = 0;
     this._mapVotes.clear();
     this._setMapVoteOpen(false);
+    this._setScoped(false);
 
     this._loadMap(mapId);
     this._resetFlagRound();
@@ -1819,6 +1823,7 @@ export class Game {
       this._accumulator = 0;
       this.input.setRuleVoteOpen(this._ruleVoteOpen);
       if (this._ruleVoteOpen) {
+        this._setScoped(false);
         this._pendingWeaponChoice = null;
         this.ui.setPaused(false);
       } else {
@@ -3584,6 +3589,9 @@ export class Game {
       this.ui.updateHealth(victim.health, PLAYER.MAX_HEALTH);
       this.ui.showDamageFlash();
       this._addScreenShake(0.05);
+      if (this._isAiming && this.weapon.config.hasScope && isShotFromOtherPlayer(msg)) {
+        this._scopeAim.startDrift(this.weapon.config);
+      }
       // Regra Soco no Espaço: cada tiro arremessa a vítima longe!
       if (this._chaosEffects.hitKnockback > 0 && attacker && attacker.id !== victim.id) {
         const dx = victim.x - attacker.x;
@@ -3948,7 +3956,7 @@ export class Game {
 
   _updateScopeFov(dt) {
     const targetFov = this._isAiming
-      ? (this.weapon.config.adsFov || this.weapon.config.scopeFov || 58)
+      ? this._scopeAim.fov(this.weapon.config)
       : BASE_FOV;
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 16);
@@ -3968,7 +3976,9 @@ export class Game {
     const { dx, dy } = this.input.consumeLookDelta();
     const adsMult = this.settings.adsSensitivity || 1;
     const aimMult = !this._isAiming ? 1 : (this.weapon.config.aimSensitivity ?? (this.weapon.config.hasScope ? 0.35 : 0.62)) * adsMult;
-    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult;
+    const zoomMult = this._scopeAim.sensitivityScale(this.weapon.config);
+    const sens = PLAYER.MOUSE_SENSITIVITY * (this.settings.sensitivity || 1) * aimMult * zoomMult;
+    this.localPlayer.yaw += this._scopeAim.step(dt);
 
     if (dx !== 0 || dy !== 0) {
       this.localPlayer.yaw -= dx * sens;
@@ -4195,6 +4205,7 @@ export class Game {
       } else if (fireResult.empty && (fireResult.startedReload || this.weapon.remainingAmmo === 0)) {
         this.audio.playEmptyClick();
       }
+      if (this.weapon.reloading && this.weapon.config.hasScope) this._setScoped(false);
       if (this._pendingBurst) {
         if (this.weapon.config.id !== this._pendingBurst.weaponId || this.weapon.reloading || local.oddStatus.startle > this._gameTimeMs) {
           this._pendingBurst = null;

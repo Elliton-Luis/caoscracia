@@ -169,6 +169,7 @@ test('T-43 comp. 1: mirar com a DMR mostra a luneta, esconde o modelo e mantém 
       assert.equal(s.local.viewmodel.visible, false);
       assert.equal(s.game.camera.fov, fov);
       s.toggleAim();
+      s.toggleAim();
     });
   }
 });
@@ -191,7 +192,8 @@ test('T-43 comp. 2: recarregar, trocar, morrer, pausar e soltar tiram a luneta d
     trocar: (s) => s.game._switchLocalWeapon('ak47'),
     morrer: (s) => s.game._applyDeathEvent({ victimId: 'a', attackerId: 'b' }),
     pausar: (s) => s.game.input.onLockChange(false),
-    soltar: (s) => s.game.input.onScopeToggle(),
+    // Task 48: do nível 1, o ciclo passa pelo nível 2 antes de soltar.
+    soltar: (s) => { s.toggleAim(); s.toggleAim(); },
   };
   for (const [name, leave] of Object.entries(exits)) {
     await t.test(name, async (t2) => {

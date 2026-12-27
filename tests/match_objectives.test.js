@@ -15,6 +15,7 @@ import { StateInterpolator, SyncScheduler } from '../src/network/sync.js';
 import { UI } from '../src/ui.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
+import { ScopeAim } from '../src/scope_aim.js';
 
 const ORDER = ['minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
   'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife'];
@@ -81,6 +82,7 @@ function createGame(t, { objective = 'gungame', isHost = true, localId = 'a', id
   const spawned = { grenades: 0 };
   const { ui, el, elements } = fakeUi();
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost, inMatch: true, _matchObjective: objective, _roomMode: 'democracy', _matchEnded: false,
     _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),

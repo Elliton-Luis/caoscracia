@@ -13,6 +13,7 @@ import { RuleVoteRound } from '../src/rule_vote.js';
 import { UI } from '../src/ui.js';
 import { Weapon } from '../src/weapon.js';
 import { World } from '../src/world.js';
+import { ScopeAim } from '../src/scope_aim.js';
 import { walkGrid, walkNetwork } from './map_sightlines.js';
 
 // Import dinâmico: sem o módulo, cada teste falha sozinho e os outros continuam.
@@ -95,6 +96,7 @@ function createGame(t, { objective = 'zone', isHost = true, localId = 'a', ids =
   const { ui, el, elements } = fakeUi();
   const idle = () => ({ moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, fire: false });
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost, inMatch: true, _matchObjective: objective, _roomMode: 'democracy', _matchEnded: false,
     _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),

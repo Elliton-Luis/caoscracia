@@ -10,6 +10,7 @@ import { StateInterpolator, SyncScheduler } from '../src/network/sync.js';
 import { RuleVoteRound } from '../src/rule_vote.js';
 import { normalizeTeamSettings, TeamMatch } from '../src/teams.js';
 import { Weapon } from '../src/weapon.js';
+import { ScopeAim } from '../src/scope_aim.js';
 import { mountMenu } from './fake_menu_dom.js';
 
 // ---- Dublês ----
@@ -81,6 +82,7 @@ function createPeer(t, id) {
   const idle = () => ({ moveX: 0, moveZ: 0, jump: false, sprint: false, crouch: false, fire: false });
   const push = (to, msg, except = null) => outbox.push({ to, except, msg: structuredClone(msg) });
   const game = Object.assign(Object.create(Game.prototype), {
+    _scopeAim: new ScopeAim(),
     isHost: false, inMatch: false, running: false, _roomMode: 'democracy', _matchObjective: 'deathmatch',
     _matchEnded: false, _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),
