@@ -44,6 +44,7 @@ export class Weapon {
     this.reloading = false;
     this.reloadTimer = 0;
     this._wasTriggerHeld = false;
+    this._resetShotPair();
   }
 
   get fireInterval() {
@@ -63,9 +64,12 @@ export class Weapon {
     this.reloading = false;
     this.reloadTimer = 0;
     this._wasTriggerHeld = false;
+    this._resetShotPair();
   }
 
   update(dt) {
+    if (this._pairElapsed !== null) this._pairElapsed += dt;
+
     if (this.fireCooldown > 0) {
       this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     }
@@ -91,6 +95,7 @@ export class Weapon {
     }
     this.reloading = true;
     this.reloadTimer = this.reloadDuration;
+    this._resetShotPair();
     return true;
   }
 
@@ -118,16 +123,53 @@ export class Weapon {
     return this.hasInfiniteAmmo || this.config.totalAmmo == null ? '∞' : this.remainingAmmo - this.ammo;
   }
 
+  cancelQueuedShot() {
+    this._queuedShot = false;
+  }
+
+  _resetShotPair() {
+    this._pairElapsed = null;
+    this._queuedShot = false;
+  }
+
+  // O par fica aberto entre o primeiro e o segundo tiro, no máximo por um intervalo de disparo.
+  get _isPairOpen() {
+    return this._pairElapsed !== null && this._pairElapsed < this.fireInterval;
+  }
+
+  _wantsPairShot(triggerHeld, justPressed) {
+    if (!this._isPairOpen) return justPressed;
+    if (justPressed) this._queuedShot = true;
+    return triggerHeld || this._queuedShot;
+  }
+
+  _startFireCooldown() {
+    if (!this.config.manualBurst) {
+      this.fireCooldown = this.fireInterval;
+      return;
+    }
+    if (this._isPairOpen) {
+      // O próximo par só começa um intervalo de disparo depois do primeiro tiro deste par.
+      this.fireCooldown = Math.max(this.config.burstDelay, this.fireInterval - this._pairElapsed);
+      this._resetShotPair();
+      return;
+    }
+    this.fireCooldown = this.config.burstDelay;
+    this._pairElapsed = 0;
+    this._queuedShot = false;
+  }
+
   tryFire(triggerHeld) {
     const justPressed = triggerHeld && !this._wasTriggerHeld;
     this._wasTriggerHeld = triggerHeld;
 
-    if (!triggerHeld) return { fired: false };
-    if (!this.config.automatic && !justPressed) return { fired: false };
-    if (this.reloading || this.fireCooldown > 0) return { fired: false };
+    const wantsShot = this.config.manualBurst
+      ? this._wantsPairShot(triggerHeld, justPressed)
+      : triggerHeld && (this.config.automatic || justPressed);
+    if (!wantsShot || this.reloading || this.fireCooldown > 0) return { fired: false };
 
     if ((this.config.melee && !this.config.usesBattery) || this.config.isCloak || this.hasInfiniteAmmo) {
-      this.fireCooldown = this.fireInterval;
+      this._startFireCooldown();
       return { fired: true, autoReload: false };
     }
 
@@ -141,7 +183,7 @@ export class Weapon {
       this.remainingByWeapon.set(this.config.id, this.remainingAmmo - 1);
     }
     this.ammoByWeapon.set(this.config.id, this.ammo);
-    this.fireCooldown = this.fireInterval;
+    this._startFireCooldown();
 
     return {
       fired: true,

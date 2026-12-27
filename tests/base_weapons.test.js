@@ -23,7 +23,7 @@ const TABLE = {
   auto_shotgun: [57, 'Escopeta Automática', 'DOZE AUTO', 170, 12, 8, 1.25, 10, 2.6, 34, true, 0.095, 0.07, 60, 0.9,
     undefined, undefined, 'shotgun', 'Automática · 8x12 dano · 10'],
   double_barrel: [58, 'Espingarda de Dois Canos', 'DOIS CANOS', 60, 14, 8, 1.25, 2, 2.3, 38, false, 0.085, 0.06, 60,
-    0.95, 2, 0.2, 'shotgun', '2 tiros seguidos por clique · 8x14 cada · 2'],
+    0.95, 2, 0.2, 'shotgun', '2 canos: segure ou clique de novo · 8x14 cada · 2'],
   m4: [59, 'M4 Carabina', 'M4', 460, 29, 1, 1.6, 30, 1.9, 125, true, 0.005, 0.001, 52, 0.95, undefined, undefined,
     'rifle', '460 RPM · 29 dano · Muito precisa · 30'],
 };
@@ -217,17 +217,17 @@ for (const id of IDS) {
 }
 
 for (const [role, shooterId] of [['host', 'a'], ['convidado', 'b']]) {
-  test(`T-28 comp. 4: um clique do ${role} dá 2 tiros com 0,2 s entre eles e esvazia o pente`, async (t) => {
+  test(`T-28 comp. 4: o gatilho preso do ${role} dá 2 tiros com 0,2 s entre eles e esvazia o pente`, async (t) => {
     const { host, shooter, shots } = await armed(t, 'double_barrel', shooterId);
-    click(t, host, shooter, 0.18);
+    hold(t, host, shooter, true, 0.18);
     assert.deepEqual([shots().length, shooter.game.weapon.ammo], [1, 1]);
-    hold(t, host, shooter, false, 0.05);
+    hold(t, host, shooter, true, 0.05);
     assert.deepEqual([shots().length, shooter.game.weapon.ammo], [2, 0]);
   });
 
   test(`T-28 comp. 4: outro clique do ${role} não atira até a recarga`, async (t) => {
     const { host, shooter, shots } = await armed(t, 'double_barrel', shooterId);
-    click(t, host, shooter, 1.05);
+    hold(t, host, shooter, true, 1.05);
     assert.deepEqual([shots().length, shooter.game.weapon.ammo, shooter.game.weapon.reloading], [2, 0, true]);
     click(t, host, shooter, 0.9);
     click(t, host, shooter, 0.3);
@@ -236,10 +236,10 @@ for (const [role, shooterId] of [['host', 'a'], ['convidado', 'b']]) {
 
   test(`T-28 comp. 4: depois de recarregar, o ${role} atira 2 de novo`, async (t) => {
     const { host, shooter, shots } = await armed(t, 'double_barrel', shooterId);
-    click(t, host, shooter, 1.05);
+    hold(t, host, shooter, true, 1.05);
     hold(t, host, shooter, false, 1.6);
     assert.deepEqual([shooter.game.weapon.ammo, shooter.game.weapon.reloading], [2, false]);
-    click(t, host, shooter, 0.3);
+    hold(t, host, shooter, true, 0.3);
     assert.equal(shots().length, 4);
   });
 }
@@ -252,15 +252,15 @@ for (const id of ['m4', 'p90', 'lmg', 'auto_shotgun']) {
   });
 }
 
-// [arma, tiros por clique, espera até o próximo clique: a Dois Canos precisa recarregar].
-for (const [id, perClick, wait] of [['dmr', 1, 0.1], ['double_barrel', 2, 2.5]]) {
+// [arma, tiros com o gatilho preso, tiros do clique seguinte, espera: a Dois Canos precisa recarregar].
+for (const [id, held, clicked, wait] of [['dmr', 1, 1, 0.1], ['double_barrel', 2, 1, 2.5]]) {
   test(`T-28 comp. 5: ${id} pede um clique por disparo`, async (t) => {
     const { host, shooter, shots } = await armed(t, id, 'b');
     hold(t, host, shooter, true, 1.5);
-    assert.equal(shots().length, perClick);
+    assert.equal(shots().length, held);
     hold(t, host, shooter, false, wait);
     click(t, host, shooter, 0.4);
-    assert.equal(shots().length, perClick * 2);
+    assert.equal(shots().length, held + clicked);
   });
 }
 

@@ -1824,6 +1824,8 @@ export class Game {
       this.input.setRuleVoteOpen(this._ruleVoteOpen);
       if (this._ruleVoteOpen) {
         this._setScoped(false);
+        // A simulação para na votação, por isso o clique guardado sai aqui.
+        this.weapon.cancelQueuedShot();
         this._pendingWeaponChoice = null;
         this.ui.setPaused(false);
       } else {
@@ -4182,6 +4184,10 @@ export class Game {
         this.audio.playReload();
       }
 
+      // Sem controle, o clique guardado não pode virar tiro depois.
+      if (!this.input.isLocked || this.coup.blocksActions || local.oddStatus.startle > this._gameTimeMs) {
+        this.weapon.cancelQueuedShot();
+      }
       const fireResult = this.weapon.tryFire(moveInput.fire);
       if (fireResult.fired) {
         if (this.weapon.config.isThrowingKnife) {
@@ -4189,7 +4195,7 @@ export class Game {
           local.knifeThrowRelease = this._gameTimeMs + 140;
         } else {
           this._performLocalShot();
-          if (this.weapon.config.burstCount > 1) {
+          if (this.weapon.config.burstCount > 1 && !this.weapon.config.manualBurst) {
             const delay = this.weapon.config.burstDelay || 0.065;
             this._pendingBurst = {
               remaining: this.weapon.config.burstCount - 1,

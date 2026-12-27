@@ -35,7 +35,7 @@ npm run build
 
 A vida começa a se regenerar após 4 segundos sem tomar dano. O Lançador de Vento é uma arma primária: mire nos próprios pés para se impulsionar sem tomar dano. A Molotov quebra no impacto e deixa fogo no chão por 5 segundos.
 
-O arsenal primário tem também a M4 Carabina, a P90, o Fuzil de Precisão DMR, a Metralhadora LMG, a Escopeta Automática e a Espingarda de Dois Canos, que dá 2 tiros seguidos por clique. Na Sniper e no DMR, o botão direito percorre dois níveis de zoom e depois tira a mira; um tiro recebido durante a mira desvia a mira para um lado.
+O arsenal primário tem também a M4 Carabina, a P90, o Fuzil de Precisão DMR, a Metralhadora LMG, a Escopeta Automática e a Espingarda de Dois Canos, que dá o segundo tiro quando o jogador segura o gatilho ou clica de novo. Na Sniper e no DMR, o botão direito percorre dois níveis de zoom e depois tira a mira; um tiro recebido durante a mira desvia a mira para um lado.
 
 ## Regras de caos
 
