@@ -26,6 +26,8 @@ const copyFeedback = new WeakMap();
 
 const WATCH_DELAY_MS = 1500;
 
+const ROULETTE_NOTICE_MS = 1600;
+
 export class UI {
   constructor() {
     this.el = {
@@ -89,6 +91,11 @@ export class UI {
       sniperScope: document.getElementById('sniper-scope'),
       bazookaSight: document.getElementById('bazooka-sight'),
       crosshair: document.getElementById('crosshair'),
+      weaponCharge: document.getElementById('weapon-charge'),
+      weaponChargeFill: document.getElementById('weapon-charge-fill'),
+      hitStreak: document.getElementById('hit-streak'),
+      stunOverlay: document.getElementById('stun-overlay'),
+      rouletteNotice: document.getElementById('roulette-notice'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
       utilSlot0: document.getElementById('util-slot-0'),
@@ -1406,6 +1413,26 @@ export class UI {
   setScoped(scoped) {
     this.el.sniperScope?.classList.toggle('hidden', !scoped);
     this.el.crosshair?.classList.toggle('hidden', scoped);
+  }
+
+  setWeaponGauge(charge, streak) {
+    this.el.weaponCharge?.classList.toggle('hidden', charge === null);
+    if (charge !== null && this.el.weaponChargeFill) this.el.weaponChargeFill.style.width = `${Math.round(charge * 100)}%`;
+    const label = streak > 0 ? `SEQUÊNCIA x${streak}` : '';
+    if (this.el.hitStreak && this.el.hitStreak.textContent !== label) this.el.hitStreak.textContent = label;
+  }
+
+  setStunned(stunned) {
+    this.el.stunOverlay?.classList.toggle('hidden', !stunned);
+  }
+
+  showRouletteNotice(bullet) {
+    const notice = this.el.rouletteNotice;
+    if (!notice) return;
+    notice.textContent = bullet === 'lethal' ? 'BALA MORTAL!' : 'BALA TRAIÇOEIRA!';
+    notice.classList.remove('hidden');
+    clearTimeout(this._rouletteNoticeTimer);
+    this._rouletteNoticeTimer = setTimeout(() => notice.classList.add('hidden'), ROULETTE_NOTICE_MS);
   }
 
   setBazookaSight(visible) {

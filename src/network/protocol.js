@@ -108,11 +108,12 @@ export function createStateMessage(playerId, snap) {
   };
 }
 
-export function createShotMessage(shooterId, weaponId, origin, pellets) {
+export function createShotMessage(shooterId, weaponId, origin, pellets, charge) {
   return {
     type: MSG.SHOT,
     shooterId,
     weaponId,
+    ...(charge === undefined ? {} : { charge: round3(charge) }),
     origin: { x: round3(origin.x), y: round3(origin.y), z: round3(origin.z) },
     pellets: pellets.map((p) => ({
       hitPoint: { x: round3(p.hitPoint.x), y: round3(p.hitPoint.y), z: round3(p.hitPoint.z) },

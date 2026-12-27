@@ -141,7 +141,7 @@ function corpseHeight(t, { x, y, local = false }) {
     scene, mapData: map, world: new World(scene, map), players: new Map([['v', victim]]),
     localPlayer: local ? victim : null, isHost: false, inMatch: false, _chaosEffects: {}, _localDeathRagdoll: null,
     _skillCooldowns: new Map(), _lastUtilityThrowAt: new Map(), _grenadeCooldowns: {},
-    ui: quiet, audio: quiet, input: quiet, _partyController: quiet, _setScoped() {}, _setArsenalOpen() {},
+    ui: quiet, audio: quiet, input: quiet, weapon: quiet, _partyController: quiet, _setScoped() {}, _setArsenalOpen() {},
   });
   game._applyDeathEvent({ victimId: 'v', attackerId: null, respawnTime: 5 });
   const body = local ? game._localDeathRagdoll : victim;

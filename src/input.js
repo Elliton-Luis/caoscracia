@@ -112,6 +112,7 @@ export class InputManager {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseDown = false;
+      this.onFocusLost?.();
       if (this.onScoreboardToggle) this.onScoreboardToggle(false);
     });
 

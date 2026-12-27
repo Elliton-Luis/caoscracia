@@ -901,6 +901,27 @@ export class AudioEngine {
     osc.stop(now + 0.14);
   }
 
+  // Dois bipes: sobem na bala mortal e descem na traiçoeira.
+  playRouletteBullet(bullet) {
+    if (!this.sfxEnabled) return;
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const notes = bullet === 'lethal' ? [520, 1040] : [320, 130];
+    notes.forEach((frequency, index) => {
+      const start = ctx.currentTime + index * 0.13;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'square';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.16, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.13);
+    });
+  }
+
   playEmptyClick() {
     if (!this.sfxEnabled) return;
     if (this._playSample('empty', 0.42, 1.0)) return;

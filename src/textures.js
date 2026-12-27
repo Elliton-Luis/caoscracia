@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { BASE_WEAPON_ART } from './base_weapon_art.js';
 import { ODD_WEAPON_ART } from './odd_weapon_art.js';
+import { PACK_WEAPON_ART } from './pack_weapon_art.js';
 import { drawGoldenSword } from './golden_sword.js';
 import { COSMETICS } from './config.js';
 import { drawHairstyleIcon } from './hairstyle_icons.js';
@@ -694,6 +695,10 @@ function drawWeaponPixelArt64(weaponId) {
   // Orientação no canvas: esquerda (x=0) = coronha/trás, direita (x=63) = boca do cano
   if (Object.hasOwn(ODD_WEAPON_ART, weaponId)) {
     ODD_WEAPON_ART[weaponId](px);
+    return c;
+  }
+  if (Object.hasOwn(PACK_WEAPON_ART, weaponId)) {
+    PACK_WEAPON_ART[weaponId](px);
     return c;
   }
   if (Object.hasOwn(BASE_WEAPON_ART, weaponId)) {

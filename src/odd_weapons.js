@@ -50,6 +50,10 @@ export const ODD_WEAPONS = [
     { isCloak: true, cloakDuration: 10, cloakCooldown: 30, damage: 0, rpm: 60, magSize: 1, reloadTime: 0, soundProfile: 'wind' }),
   sidearm('levitate_pistol', 53, 'Pistola Levitadora', 'LEVITAR', 'Acertou um rival? Faz ele levitar lentamente para cima por 5s · 14 dano', 0xc084fc,
     { hitEffect: 'levitate', levitateDuration: 5.0, damage: 14, headshotMultiplier: 1.4, rpm: 46, magSize: 2, reloadTime: 2.1, maxRange: 75, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.16, tracerSpeed: 230, soundProfile: 'railgun' }),
+  sidearm('russian_roulette', 63, 'Roleta-Russa', 'ROLETA', 'No tambor de 6, uma bala mata quem acertar e outra fere você · 40 dano', 0xf87171,
+    { roulette: { selfDamage: 50 }, damage: 40, headshotMultiplier: 1.5, rpm: 80, magSize: 6, reloadTime: 2.4, maxRange: 70, spread: 0.012, adsSpread: 0.003, adsFov: 55, recoilKick: 0.07, cameraKick: 0.028, tracerDuration: 0.09, tracerSpeed: 220, soundProfile: 'shotgun', noBulletHole: false }),
+  sidearm('taser', 64, 'Taser', 'TASER', 'De perto, paralisa o rival por 1s · 15 dano · 1 carga', 0x7dd3fc,
+    { hitEffect: 'stun', stunDuration: 1, damage: 15, headshotMultiplier: 1, magSize: 1, reloadTime: 3, maxRange: 9, spread: 0.008, adsSpread: 0.002, tracerDuration: 0.18, tracerSpeed: 90, soundProfile: 'railgun' }),
 
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada que arremessa rivais MUITO longe na horizontal · Escudo reduz dano em 60% por 1,5s',
     { damage: 38, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96, horizontalKnockback: 180, knockbackUp: 10 },

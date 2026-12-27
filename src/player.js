@@ -2,7 +2,8 @@
 // Duas skins de roupa comum + 3 modelos low-poly de armas (1ª e 3ª pessoa).
 
 import * as THREE from 'three';
-import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS } from './config.js';
+import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS, WEAPONS } from './config.js';
+import { HAND_MODELS } from './bow_model.js';
 import { AIM_DEPTH, aimHeightFor } from './aim_pose.js';
 import { findBodyGroundBelow } from './body_ground.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
@@ -1060,7 +1061,8 @@ export class Player {
       if (this.viewmodelWeapon) {
         disposeVisualTree(this.viewmodelWeapon);
       }
-      this.viewmodelWeapon = buildWeaponMesh(weaponId);
+      const handModel = HAND_MODELS[WEAPONS[weaponId]?.handPose?.model];
+      this.viewmodelWeapon = handModel ? handModel(this._handColor()) : buildWeaponMesh(weaponId);
       const reloadVisual = createReloadVisual(weaponId, this._handColor());
       if (reloadVisual) {
         this.viewmodelWeapon.userData.reloadVisual = reloadVisual;
@@ -1349,9 +1351,11 @@ export class Player {
       const swayY = (fpAnim?.swayY || 0) * aimDamp;
 
       // Armas pesadas com mira transparente (Minigun, Bazuca, RPG) não tampam o centro da tela
-      const baseX = isTransparentSight ? 0.3 : isAiming ? 0.0 : 0.26;
-      const baseY = isTransparentSight ? -0.32 : isAiming ? this.viewmodelAimHeight : -0.23;
-      const baseZ = isTransparentSight ? -0.44 : isAiming ? AIM_DEPTH : -0.46;
+      let baseX = isTransparentSight ? 0.3 : isAiming ? 0.0 : 0.26;
+      let baseY = isTransparentSight ? -0.32 : isAiming ? this.viewmodelAimHeight : -0.23;
+      let baseZ = isTransparentSight ? -0.44 : isAiming ? AIM_DEPTH : -0.46;
+      const handPose = WEAPONS[this.weaponId]?.handPose;
+      if (handPose) [baseX, baseY, baseZ] = isAiming ? handPose.aim : handPose.hip;
 
       // Animação de golpe corpo a corpo (slash, thrust, heavy)
       let swingX = 0, swingY = 0, swingZ = 0, swingRotX = 0, swingRotY = 0, swingRotZ = 0;
@@ -1419,6 +1423,7 @@ export class Player {
       this.viewmodel.rotation.x += (targetRotX - this.viewmodel.rotation.x) * Math.min(1, dt * 22);
       this.viewmodel.rotation.y += (swingRotY - this.viewmodel.rotation.y) * Math.min(1, dt * 22);
       this.viewmodel.rotation.z += (swingRotZ + reload.tiltZ - this.viewmodel.rotation.z) * Math.min(1, dt * 22);
+      this.viewmodelWeapon?.userData.pose?.(fpAnim?.charge ?? 0, this.viewmodel.position, !isReloading);
     }
 
     if (this.hitFlashTimer > 0) {

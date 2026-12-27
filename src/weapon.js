@@ -3,6 +3,8 @@
 // Não conhece a camada de rede.
 
 import * as THREE from 'three';
+import { ChargeShot, chargedWeapon } from './charge_shot.js';
+import { fireRateBoost, HitStreak } from './hit_streak.js';
 
 const raycaster = new THREE.Raycaster();
 const _dir = new THREE.Vector3();
@@ -20,6 +22,9 @@ export class Weapon {
     this.ammoByWeapon = new Map();
     this.remainingByWeapon = new Map();
     this.infiniteAmmo = false;
+    this.charger = new ChargeShot();
+    this.streak = new HitStreak();
+    this.releasedCharge = 0;
     this.setWeapon(weaponConfig, true);
   }
 
@@ -45,10 +50,29 @@ export class Weapon {
     this.reloadTimer = 0;
     this._wasTriggerHeld = false;
     this._resetShotPair();
+    this.loseMomentum();
   }
 
   get fireInterval() {
-    return 60 / this.config.rpm;
+    return 60 / (this.config.rpm * fireRateBoost(this.config, this.streak.count));
+  }
+
+  // Configuração do tiro que sai agora: nas armas de carga, o dano e o alcance dependem dela.
+  get shotConfig() {
+    return chargedWeapon(this.config, this.releasedCharge);
+  }
+
+  // Trocar de arma, morrer ou renascer perde a carga e a sequência de acertos.
+  loseMomentum() {
+    this.charger.cancel();
+    this.streak.clear();
+  }
+
+  recordShot(hit) {
+    if (!this.config.hitStreak) return;
+    if (this.reloading) this.streak.clear();
+    else this.streak.record(this.config, hit);
+    this.fireCooldown = this.fireInterval;
   }
 
   get reloadDuration() {
@@ -65,9 +89,12 @@ export class Weapon {
     this.reloadTimer = 0;
     this._wasTriggerHeld = false;
     this._resetShotPair();
+    this.loseMomentum();
   }
 
   update(dt) {
+    this.charger.step(dt, this.config);
+    this.streak.step(dt, this.config);
     if (this._pairElapsed !== null) this._pairElapsed += dt;
 
     if (this.fireCooldown > 0) {
@@ -96,6 +123,7 @@ export class Weapon {
     this.reloading = true;
     this.reloadTimer = this.reloadDuration;
     this._resetShotPair();
+    this.streak.clear();
     return true;
   }
 
@@ -125,6 +153,7 @@ export class Weapon {
 
   cancelQueuedShot() {
     this._queuedShot = false;
+    this.charger.cancel();
   }
 
   _resetShotPair() {
@@ -162,12 +191,29 @@ export class Weapon {
   tryFire(triggerHeld) {
     const justPressed = triggerHeld && !this._wasTriggerHeld;
     this._wasTriggerHeld = triggerHeld;
+    if (this.config.charge) return this._followCharge(triggerHeld);
 
     const wantsShot = this.config.manualBurst
       ? this._wantsPairShot(triggerHeld, justPressed)
       : triggerHeld && (this.config.automatic || justPressed);
     if (!wantsShot || this.reloading || this.fireCooldown > 0) return { fired: false };
+    return this._spendShot();
+  }
 
+  _followCharge(triggerHeld) {
+    if (!triggerHeld) {
+      const charge = this.charger.release();
+      if (charge === null || this.reloading) return { fired: false };
+      this.releasedCharge = charge;
+      return this._spendShot();
+    }
+    if (this.reloading || this.fireCooldown > 0) return { fired: false };
+    if (this.ammo <= 0 && !this.hasInfiniteAmmo) return this._spendShot();
+    this.charger.start();
+    return { fired: false };
+  }
+
+  _spendShot() {
     if ((this.config.melee && !this.config.usesBattery) || this.config.isCloak || this.hasInfiniteAmmo) {
       this._startFireCooldown();
       return { fired: true, autoReload: false };
@@ -195,7 +241,7 @@ export class Weapon {
   performHitscan(origin, baseDirection, worldMeshes, playerMeshes, isAiming = false, rocketMeshes = [], reflectedRange = null,
     bouncesLeft = this.config.ricochetBounces ?? 0) {
     const pelletCount = reflectedRange === null ? (this.config.pellets ?? 1) : 1;
-    const maxRange = reflectedRange ?? this.config.maxRange;
+    const maxRange = reflectedRange ?? this.shotConfig.maxRange;
     const baseSpread = reflectedRange !== null ? 0 : isAiming && this.config.adsSpread !== undefined
       ? this.config.adsSpread
       : (this.config.spread ?? 0);

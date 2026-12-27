@@ -344,7 +344,10 @@ test('munição infinita permite disparar sem consumir munição nem recarregar'
     for (let i = 0; i < 3; i++) {
       weapon.update(10);
       weapon.tryFire(false);
-      assert.equal(weapon.tryFire(true).fired, true, cfg.id);
+      const press = weapon.tryFire(true);
+      // Arma com carga só atira ao soltar.
+      if (cfg.charge) assert.equal(press.fired, false, cfg.id);
+      assert.equal((cfg.charge ? weapon.tryFire(false) : press).fired, true, cfg.id);
       assert.equal(weapon.reloading, false, cfg.id);
       assert.equal(weapon.startReload(), false, cfg.id);
     }
@@ -420,6 +423,8 @@ test('os bots de teste completam a patrulha e pulam com a física do estande', (
   }
 });
 
+const PACK_SIDEARMS = ['russian_roulette', 'taser'];
+
 test('os itens alternativos selecionados entram no arsenal com silhuetas próprias e podem ser usados', () => {
   assert.equal(new Set(ODD_WEAPONS.map(({ id }) => id)).size, ODD_WEAPONS.length);
   assert.equal(WEAPONS.smoke_pistol, undefined);
@@ -429,16 +434,19 @@ test('os itens alternativos selecionados entram no arsenal com silhuetas própri
   for (const cfg of ODD_WEAPONS) {
     assert.ok(WEAPON_CATEGORIES[cfg.category].includes(cfg.id));
     assert.ok(WEAPON_LIST.includes(WEAPONS[cfg.id]));
-    const shape = [];
-    ODD_WEAPON_ART[cfg.id]((...rect) => shape.push(rect));
-    assert.ok(shape.length > 0);
-    silhouettes.add(JSON.stringify(shape));
+    // A arte das armas da task 51 fica fora deste arquivo de desenho: pack_weapons_1_arsenal.test.js confere.
+    if (!PACK_SIDEARMS.includes(cfg.id)) {
+      const shape = [];
+      ODD_WEAPON_ART[cfg.id]((...rect) => shape.push(rect));
+      assert.ok(shape.length > 0);
+      silhouettes.add(JSON.stringify(shape));
+    }
     const weapon = new Weapon(cfg);
     weapon.update(0.2);
     assert.equal(weapon.tryFire(true).fired, true);
     if (cfg.melee) assert.ok(cfg.skill.cooldown > 0);
   }
-  assert.equal(silhouettes.size, ODD_WEAPONS.length);
+  assert.equal(silhouettes.size, ODD_WEAPONS.filter(({ id }) => !PACK_SIDEARMS.includes(id)).length);
 });
 
 test('Pé de Chumbo só acelera o rival atingido e o host sorteia a duração de 1 a 5s', (t) => {
@@ -605,11 +613,11 @@ test('lançador de recursão, balanceamento primárias/secundárias, reset ao mo
     oddSkillReady: new Map([['plunger', 99_000]]), setAlive(a) { this.alive = a; },
   };
   const game = Object.assign(Object.create(Game.prototype), {
-    localPlayer: victim, players: new Map([[victim.id, victim]]),
+    localPlayer: victim, players: new Map([[victim.id, victim]]), weapon: new Weapon(WEAPONS.ak47),
     _chaosEffects: { invisible: true }, _grenadeCooldowns: { frag: 25, flash: 40, recursion: 50, molotov: 20 },
     _lastUtilityThrowAt: new Map([['frag', 1000]]), _skillCooldowns: new Map([['plunger', 8]]),
     _setScoped() {}, input: { resetCrouch() {} }, _updateWeaponSwitchHud() {}, _refreshScoreboard() {},
-    ui: { addKillFeed() {}, updateGrenadeCooldowns() {}, updateHealth() {}, setSpawnProtection() {}, setDeathState() {} },
+    ui: { addKillFeed() {}, updateGrenadeCooldowns() {}, updateHealth() {}, setSpawnProtection() {}, setDeathState() {}, setWeaponGauge() {}, setStunned() {} },
     audio: { playDeath() {} },
   });
   game._applyDeathEvent({ victimId: 'v', attackerId: 'a', respawnTime: 3, cause: 'void' });

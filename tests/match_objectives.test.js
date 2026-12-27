@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
 import { createFakeDocument, isVisible, mountMenu } from './fake_menu_dom.js';
+import { Roulette } from '../src/roulette.js';
 import { MAPS, MATCH, WEAPONS } from '../src/config.js';
 import * as flagMode from '../src/flag_mode.js';
 import { Game } from '../src/game.js';
@@ -87,7 +88,7 @@ function createGame(t, { objective = 'gungame', isHost = true, localId = 'a', id
     _isTestMode: false, _matchDurationMin: 5, _matchRemainingSec: 300, _gameTimeMs: 100_000,
     nextMatch: new Proxy({}, { get: () => () => {} }), _ruleRound: new RuleVoteRound(), _ruleVoteOpen: false, _ruleVoteState: null, _ruleRequestCooldowns: new Map(),
     _chaosEffects: {}, _bannedWeapons: new Set(), _swapCooldowns: new Map(), _hostLastShotTime: new Map(),
-    _hostAmmo: new Map(), _firePatches: new Map(), _smokeClouds: new Map(), _pendingExplosions: [],
+    _hostAmmo: new Map(), _firePatches: new Map(), _smokeClouds: new Map(), roulette: new Roulette(), _pendingExplosions: [],
     _mapVotes: new Map(), _lobbyPlayers: new Map(), _lobbyPhase: null, _weaponRequestSeq: 0,
     _grenadeSeq: 0, _rocketSeq: 0, _lastUtilityThrowAt: new Map(), _skillCooldowns: new Map(),
     _grenadeCooldowns: { frag: 0, smoke: 0, flash: 0, molotov: 0, recursion: 0 },
@@ -462,8 +463,8 @@ test('T-25 comp. 9: um disparo que elimina duas pessoas avança uma arma só', (
   advance(game.objectiveRound, 'a', 2);
   game.players.get('b').health = 10;
   game.players.get('c').health = 10;
-  game._hostResolveShotDamage('a', WEAPONS.railgun, [{ piercedPlayers: [
-    { playerId: 'b', distance: 5 }, { playerId: 'c', distance: 8 }] }]);
+  // A Railgun não atravessa: o host só lê piercedPlayers de arma com penetration.
+  game._hostResolveShotDamage('a', WEAPONS.railgun, [{ hitPlayerId: 'b', distance: 5 }, { hitPlayerId: 'c', distance: 8 }]);
   assert.deepEqual(['b', 'c'].map((id) => game.players.get(id).alive), [false, false]);
   assert.equal(scoreOf(game, 'a'), 3);
 });

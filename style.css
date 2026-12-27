@@ -969,6 +969,57 @@ h2 {
   color: #fbbf24;
 }
 
+/* Carga do Arco e sequência do Rifle de Alavanca, junto da mira */
+#weapon-charge {
+  position: absolute;
+  top: 28px;
+  left: -20px;
+  width: 60px;
+  height: 6px;
+  border: 1px solid #000;
+  background: rgba(15, 23, 42, 0.6);
+}
+
+#weapon-charge-fill { height: 100%; width: 0; background: #facc15; }
+
+#hit-streak {
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fcd34d;
+  text-shadow: 0 0 3px #000;
+}
+
+/* Choque do Taser */
+#stun-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 130px 50px rgba(56, 189, 248, 0.75);
+  animation: stun-flicker 0.14s steps(2) infinite;
+}
+
+@keyframes stun-flicker {
+  50% { box-shadow: inset 0 0 80px 25px rgba(224, 242, 254, 0.85); }
+}
+
+#roulette-notice {
+  position: absolute;
+  top: 36%;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 30px;
+  font-weight: 900;
+  color: #f87171;
+  text-shadow: 0 0 6px #000;
+}
+
 /* Mira central */
 #crosshair {
   position: absolute;
