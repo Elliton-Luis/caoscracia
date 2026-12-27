@@ -79,6 +79,8 @@ Regras para agitar a sala:
 
 A **Carabina Relâmpago** encadeia o tiro em até dois alvos próximos. A **Pistola Carimbo** marca o alvo por 4 segundos para um acerto com outra arma. Com o botão direito, a **Espada-Guarda** reduz o dano recebido e o **Bastão de Mola** joga um alvo para cima. As **Facas Arremessáveis** giram no ar e atingem apenas por contato.
 
+As utilitárias em voo ou no chão reagem a tiros, projéteis, explosões e vento: com 40 de dano ou mais agem na hora, com menos são empurradas.
+
 As arenas foram ampliadas com cobertura nas bordas. **Fundição Celeste** e **Cidadela Suspensa** têm torres de 24 metros, rampas, bases flutuantes e percursos de parkour; a Cidadela também tem uma ponte entre as torres.
 
 ## Times

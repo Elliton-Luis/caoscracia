@@ -254,6 +254,7 @@ export class Weapon {
           hitNormal: null,
           hitPlayerId: null,
           hitRocketId: closestRocketHit.object.userData.rocketId ?? null,
+          hitGrenadeId: closestRocketHit.object.userData.grenadeId ?? null,
           isHead: false,
           hitZone: null,
           distance: closestRocketDist,

@@ -17,14 +17,15 @@ import { batchStaticMeshes, DenseInstances, SpatialMeshGrid } from '../src/rende
 import { World } from '../src/world.js';
 import { findBlockedRampFronts, findRampProximityOverlaps, makeIceHouse, makeIgloo, makeIndustrialBuilding, makeIndustrialSilos, makeMultiStoryHouse } from '../src/map_structures.js';
 import { applyHurricaneWind } from '../src/hurricane.js';
-import { createRoomInviteUrl, createShotMessage, createStateMessage, roomCodeFromSearch } from '../src/network/protocol.js';
+import { createRoomInviteUrl, createShotMessage, createStateMessage, MSG, roomCodeFromSearch } from '../src/network/protocol.js';
 import { ImmortalHunter, HUNTER_ID } from '../src/hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_HEALTH, CRYSTAL_BOSS_ID, GHOST_ID } from '../src/company.js';
 import { StateInterpolator } from '../src/network/sync.js';
 import { Game, computeWeaponDamage, computeDistanceFalloff } from '../src/game.js';
 import { EXTRA_CHAOS_RULES, adjustChaosMovement } from '../src/extra_chaos.js';
 import { makeUndergroundTunnel } from '../src/map_structures.js';
-import { match, openMap, place, run } from './fake_party_game.js';
+import { match, openMap, place, run, sentOf } from './fake_party_game.js';
+import { at, FRAME, range } from './grenade_range.js';
 
 test('link de convite preenche o código e aceita links antigos', () => {
   const invite = new URL(createRoomInviteUrl({ origin: 'https://example.com', pathname: '/jogo/' }, 'k7pm4'));
@@ -353,31 +354,30 @@ test('munição infinita permite disparar sem consumir munição nem recarregar'
   }
 });
 
-test('explosão impulsiona granadas próximas e sincroniza posição e velocidade', () => {
-  const makeGrenade = (id, x) => ({ id, x, y: 1, z: 0, vx: 1, vy: 0, vz: 0, fuse: 1.2,
-    group: { position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } } } });
-  const source = { x: 0, y: 1, z: 0 };
-  const near = makeGrenade('near', 1);
-  const far = makeGrenade('far', 8);
-  const blocked = makeGrenade('blocked', -3);
-  const game = Object.create(Game.prototype);
-  game.world = {
-    grenades: new Map([['near', near], ['far', far], ['blocked', blocked]]),
-    getColliders: () => [{ minX: -2, maxX: -1.5, minY: 0, maxY: 2, minZ: -1, maxZ: 1 }],
-    removeGrenade() {}, addExplosion() {}, addFragDebris() {},
-  };
-  game.audio = { playExplosion() {} };
-  const impulses = game._grenadeBlastImpulses(source, 5.5);
-  assert.deepEqual(impulses.map((i) => i.id), ['near']);
-  assert.ok(impulses[0].vx > near.vx && impulses[0].vy > 0);
-  near.x = 2;
-  near.vx = 0;
-  game._applyGrenadeExplode({ id: 'source', grenadeType: 'frag', point: source, radius: 5.5, grenadeImpulses: impulses });
-  assert.equal(near.x, 1);
-  assert.equal(near.group.position.x, 1);
-  assert.equal(near.vx, impulses[0].vx);
-  assert.equal(near.fuse, 1.2);
-  assert.equal(far.vx, 1);
+test('explosão impulsiona granadas próximas e sincroniza posição e velocidade', async (t) => {
+  const game = await range(t);
+  // A 4,5 m o dano da Granada fica abaixo de 40: empurra sem estourar.
+  const spots = { near: at(), far: at(3.5), blocked: at(-9), source: at(-4.5) };
+  const holdTargets = () => ['near', 'far', 'blocked'].forEach((id) => game.hold(spots[id], id));
+  for (const [id, point] of Object.entries(spots)) game.spawn('frag', point, { id, frames: 0, fuse: 30 });
+  for (const peer of game.peers) {
+    peer.game.world.colliders.push({ minX: -7, maxX: -6.5, minY: 0, maxY: 4, minZ: -8, maxZ: -4 });
+  }
+  game.step(20, () => { holdTargets(); game.hold(spots.source, 'source'); });
+  holdTargets();
+  const fuse = game.get(game.host, 'near').fuse;
+  game.get(game.host, 'source').fuse = FRAME / 2;
+  game.step(1);
+
+  assert.deepEqual(sentOf(game.host, MSG.GRENADE_PUSH).flatMap((msg) => msg.pushes.map((push) => push.id)), ['near']);
+  const near = game.get(game.host, 'near');
+  const mirrored = game.get(game.guest, 'near');
+  assert.ok(near.vx > 1 && near.vy > 0, `vx ${near.vx}, vy ${near.vy}`);
+  assert.ok(Math.abs(mirrored.x - near.x) < 0.3 && Math.abs(mirrored.vx - near.vx) < 0.01, `${mirrored.x} x ${near.x}`);
+  assert.equal(mirrored.group.position.x, mirrored.x);
+  assert.ok(Math.abs(near.fuse - (fuse - FRAME)) < 1e-9, `pavio ${near.fuse}`);
+  assert.equal(game.get(game.host, 'far').vx, 0);
+  assert.equal(game.get(game.host, 'blocked').vx, 0);
 });
 
 test('cada arma recarregável tem suprimento visual e animação sincronizada', () => {
@@ -764,7 +764,7 @@ test('Pistola Morteiro tem 5 tiros, pulo menor, explode no contato e dá alto da
   const hits = [];
   const detGame = Object.assign(Object.create(Game.prototype), {
     isHost: true,
-    world: { company: null, hunter: null, getColliders: () => [] },
+    world: { company: null, hunter: null, getColliders: () => [], rockets: new Map(), grenades: new Map() },
     players: new Map([['v', { id: 'v', alive: true, x: 0, y: 0, z: 0 }]]),
     _applyRocketExplode() {},
     net: { broadcastEvent() {} },
@@ -965,7 +965,7 @@ test('bolinha de gude quica infinito por 10s em chão e paredes sempre aumentand
   const dmgList = [];
   const detGame = Object.assign(Object.create(Game.prototype), {
     isHost: true,
-    world: { company: null, hunter: null, getColliders: () => [] },
+    world: { company: null, hunter: null, getColliders: () => [], rockets: new Map(), grenades: new Map() },
     players: new Map([['v', { id: 'v', alive: true, x: 5, y: 0, z: 0 }]]),
     _applyRocketExplode() {},
     net: { broadcastEvent() {} },

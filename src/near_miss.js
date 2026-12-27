@@ -33,7 +33,7 @@ function findClosestPoints(origin, shot, player) {
 }
 
 export function applyNearMiss(pellet, { origin, shooter, players, colliders, nearMissRadius }) {
-  if (!nearMissRadius || pellet.hitPlayerId || pellet.hitRocketId || pellet.bouncePoints?.length) return pellet;
+  if (!nearMissRadius || pellet.hitPlayerId || pellet.hitRocketId || pellet.hitGrenadeId || pellet.bouncePoints?.length) return pellet;
   const end = pellet.hitPoint;
   const shot = { x: end.x - origin.x, y: end.y - origin.y, z: end.z - origin.z };
   if (!(shot.x || shot.y || shot.z)) return pellet;

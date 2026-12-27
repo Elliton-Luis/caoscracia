@@ -9,12 +9,13 @@ import { LeaderMarker } from './leader_marker.js';
 import { ZoneMarker } from './zone_marker.js';
 import { TeamMarkers } from './team_markers.js';
 import { EFFECTS, PLAYER, WEAPONS } from './config.js';
-import { buildCollidersFromMap, getRampHeightAt, isOverHole } from './physics.js';
+import { buildCollidersFromMap, getRampHeightAt, hasLineOfSight, isOverHole } from './physics.js';
 import { createRampGeometry, createRampTrimGeometry } from './ramp_geometry.js';
 import { findRampCeiling, isStuckUnderRamp } from './ramp_solid.js';
 import { clearBodyGroundFinder, setBodyGroundFinder } from './body_ground.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
+import { findTouchedUtility, listArmedUtilities, UTILITY_HIT_RADIUS } from './grenade_shots.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
 import { createArenaTextureSet, createFireTexture, createSmokeTexture } from './textures.js';
@@ -1480,13 +1481,16 @@ export class World {
     }
 
     for (const item of toDetonate) {
-      if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId);
+      if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId, item.directHitGrenadeId);
     }
   }
 
   _advanceRocket(r, dt, players) {
     this._steerRocket(r, dt);
     const stepDist = r.speed * dt;
+
+    const utility = this._detonateOnUtility(r, stepDist);
+    if (utility) return utility;
 
     const wall = this._collideRocketWithSolids(r, stepDist);
     if (wall) return wall.detonation;
@@ -1599,6 +1603,16 @@ export class World {
     return { rocket: r, point: { x: r.x, y: r.y, z: r.z }, directHitPlayerId: hitPlayerId };
   }
 
+  _detonateOnUtility(r, stepDist) {
+    if (!(r.damage > 0) || WEAPONS[r.weaponId]?.windImpulse) return null;
+    const end = { x: r.x + r.dx * stepDist, y: r.y + r.dy * stepDist, z: r.z + r.dz * stepDist };
+    const touched = findTouchedUtility(this.grenades, r, end);
+    if (!touched) return null;
+    const { point, grenade } = touched;
+    if (!hasLineOfSight(r.x, r.y, r.z, point.x, point.y, point.z, this.getColliders())) return null;
+    return { rocket: r, point, directHitPlayerId: null, directHitGrenadeId: grenade.id };
+  }
+
   _trailRocketSmoke(r, dt) {
     // Fumaça suave saindo da cauda enquanto voa!
     r.smokeAcc += dt;
@@ -1706,7 +1720,11 @@ export class World {
     const capGeo = this._getCachedGeo(molotov ? 'g_cap_m' : 'g_cap_s', () => new THREE.BoxGeometry(0.06, molotov ? 0.11 : 0.06, 0.06));
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.y = molotov ? 0.16 : 0.11;
-    group.add(body, cap);
+    const hitGeo = this._getCachedGeo('g_hit', () => new THREE.SphereGeometry(UTILITY_HIT_RADIUS, 12, 8));
+    const hitMat = this._getCachedMat('g_hit', () => new THREE.MeshBasicMaterial({ visible: false }));
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.userData.grenadeId = id;
+    group.add(body, cap, hitMesh);
     const extinguished = molotov && Boolean(this.hurricane);
     let ember = null;
     if (molotov && !extinguished) {
@@ -1731,6 +1749,8 @@ export class World {
       vz: velocity.z,
       fuse,
       group,
+      hitMesh,
+      age: 0,
       ember,
       extinguished,
       directImpactDamage,
@@ -1739,6 +1759,14 @@ export class World {
     };
     this.grenades.set(id, g);
     return g;
+  }
+
+  getGrenadeHitMeshes(out = []) {
+    for (const g of listArmedUtilities(this.grenades)) {
+      g.group.updateMatrixWorld(true);
+      out.push(g.hitMesh);
+    }
+    return out;
   }
 
   removeGrenade(id) {
@@ -1756,6 +1784,7 @@ export class World {
 
     for (const g of this.grenades.values()) {
       g.fuse -= dt;
+      g.age += dt;
       if (this.hurricane) applyHurricaneWind(this.hurricane, g, dt);
       g.vy -= 18 * dt;
 
@@ -1884,7 +1913,8 @@ export class World {
     }
 
     for (const item of toDetonate) {
-      if (onDetonate) onDetonate(item.grenade, item.point);
+      // Uma reação em cadeia pode já ter removido esta granada neste passo.
+      if (onDetonate && this.grenades.get(item.grenade.id) === item.grenade) onDetonate(item.grenade, item.point);
     }
   }
 

@@ -258,7 +258,7 @@ function hostDamage(weaponId, victimDistance, extra = {}) {
   const game = Object.assign(Object.create(Game.prototype), {
     _scopeAim: new ScopeAim(),
     isHost: true,
-    world: { company: null, hunter: null, getColliders: () => [] },
+    world: { company: null, hunter: null, getColliders: () => [], rockets: new Map(), grenades: new Map() },
     players: makePlayers(makePlayer('v', victimDistance, 0)),
     _applyRocketExplode() {},
     net: { broadcastEvent() {} },

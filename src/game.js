@@ -18,6 +18,10 @@ import { NextMatchController } from './next_match_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
 import { applyNearMiss } from './near_miss.js';
+import {
+  applyUtilityPushes, collectBlastReactions, collectForceReactions, collectShotReactions,
+  computeGravityPull, computeImpulsePush, computeWindPush, resolveReactions,
+} from './grenade_shots.js';
 import { teamName } from './team_view.js';
 import { adjustChaosMovement, getLovePull, getRicochetLimit, isBlinkHidden, modifyChaosDamage, trimBouncePoints } from './extra_chaos.js';
 import { Weapon } from './weapon.js';
@@ -2439,6 +2443,11 @@ export class Game {
         if (!this.isHost) this._applyRocketExplode(msg);
         break;
       }
+      case MSG.GRENADE_PUSH: {
+        if (!this.isHost) applyUtilityPushes(this.world.grenades, msg.pushes);
+        break;
+      }
+
       case MSG.GRENADE_THROW: {
         this._handleIncomingGrenadeThrow(peerId, msg);
         break;
@@ -2635,6 +2644,8 @@ export class Game {
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {
         this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
+      } else if (p.hitGrenadeId) {
+        this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
       }
     }
     shooter.triggerMuzzleFlash();
@@ -2642,7 +2653,7 @@ export class Game {
 
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, shooterId, pellets }, peerId);
-      this._hostResolveShotDamage(shooterId, weaponCfg, pellets);
+      this._hostResolveShotDamage(shooterId, weaponCfg, pellets, msg.origin);
     }
   }
 
@@ -2682,7 +2693,7 @@ export class Game {
     }
   }
 
-  _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null) {
+  _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null, directGrenadeId = null) {
     if (!this.isHost || !rocket) return;
     const weaponCfg = WEAPONS[rocket.weaponId];
     if (this.world.company && rocket.damage > 0) {
@@ -2727,7 +2738,14 @@ export class Game {
     }
     this._applyRocketExplode(explodeEvent);
     this.net.broadcastEvent(explodeEvent);
+    // Colhe antes do dano (a granada de quem morre agora não reage) e resolve depois dele (o crédito é do míssil).
+    const reactions = this._collectRocketUtilityReactions(rocket, point, directGrenadeId);
+    this._hostDamageRocketVictims(rocket, point, directHitPlayerId, detonatedById);
+    this._hostReactUtilities(reactions, detonatedById || rocket.shooterId);
+  }
 
+  _hostDamageRocketVictims(rocket, point, directHitPlayerId, detonatedById) {
+    const weaponCfg = WEAPONS[rocket.weaponId];
     const travelDist = rocket.originX !== undefined
       ? Math.hypot(point.x - rocket.originX, point.y - rocket.originY, point.z - rocket.originZ)
       : 0;
@@ -2756,11 +2774,7 @@ export class Game {
       return;
     }
     const radius = rocket.splashRadius || 4.5;
-    // Pistola Morteiro: dano máximo antes de quicar (bounceCount === 0) ou no último toque (bouncesLeft === 0); menor no meio!
-    const bounceMult = weaponCfg?.middleBounceDamageMult && rocket.bounceCount > 0 && rocket.bouncesLeft > 0
-      ? weaponCfg.middleBounceDamageMult
-      : 1;
-    const effectiveRocketDamage = Math.max(1, Math.round(rocket.damage * distFalloff * bounceMult));
+    const effectiveRocketDamage = this._rocketBlastDamage(rocket, point);
 
     for (const victim of this.players.values()) {
       if (!victim.alive) continue;
@@ -2787,38 +2801,28 @@ export class Game {
     }
   }
 
+  // Pistola Morteiro: dano máximo antes de quicar (bounceCount === 0) ou no último toque (bouncesLeft === 0); menor no meio!
+  _rocketBlastDamage(rocket, point) {
+    const weaponCfg = WEAPONS[rocket.weaponId];
+    const travelDist = rocket.originX !== undefined
+      ? Math.hypot(point.x - rocket.originX, point.y - rocket.originY, point.z - rocket.originZ)
+      : 0;
+    const bounceMult = weaponCfg?.middleBounceDamageMult && rocket.bounceCount > 0 && rocket.bouncesLeft > 0
+      ? weaponCfg.middleBounceDamageMult
+      : 1;
+    return Math.max(1, Math.round(rocket.damage * computeDistanceFalloff(weaponCfg, travelDist) * bounceMult));
+  }
+
   _computeWindImpulses(rocket, point, directHitPlayerId, strength) {
     const impulses = [];
     for (const player of this.players.values()) {
       if (!player.alive) continue;
-      const dx = player.x - point.x;
-      const dy = player.y + (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.HEIGHT) * 0.5 - point.y;
-      const dz = player.z - point.z;
-      const dist = Math.hypot(dx, dy, dz);
+      const center = { x: player.x, y: player.y + (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.HEIGHT) * 0.5, z: player.z };
       const direct = player.id === directHitPlayerId;
-      if (!direct && dist >= rocket.splashRadius) continue;
-
-      // Impacto direto segue o voo; a rajada em área afasta do ponto da explosão.
-      const useFlightDir = direct || dist < 0.01;
-      const push = strength * (direct ? 1 : 1 - (dist / rocket.splashRadius) * 0.8);
-      const y = useFlightDir ? rocket.dy : dy / dist;
-      const lift = Math.abs(y) < 0.2 ? 0.2 : y;
-      const upY = Math.min(18, lift * push);
-      let hx = useFlightDir ? rocket.dx : dx;
-      let hz = useFlightDir ? rocket.dz : dz;
-      let hLen = Math.hypot(hx, hz);
-      if (hLen < 0.05) {
-        hx = -rocket.dx || Math.sin(player.yaw || 0);
-        hz = -rocket.dz || Math.cos(player.yaw || 0);
-        hLen = Math.hypot(hx, hz) || 1;
-      }
-      const rawHoriz = Math.hypot((useFlightDir ? rocket.dx : dx / dist) * push, (useFlightDir ? rocket.dz : dz / dist) * push);
-      const horizMag = Math.max(Math.abs(upY), rawHoriz);
+      if (!direct && Math.hypot(center.x - point.x, center.y - point.y, center.z - point.z) >= rocket.splashRadius) continue;
       impulses.push({
         playerId: player.id,
-        x: (hx / hLen) * horizMag,
-        y: upY,
-        z: (hz / hLen) * horizMag,
+        ...computeWindPush(rocket, point, center, { radius: rocket.splashRadius, strength, direct, yaw: player.yaw || 0 }),
       });
     }
     return impulses;
@@ -3138,7 +3142,7 @@ export class Game {
     if (p === this.localPlayer) this.audio.playWindBurst(true, true);
   }
 
-  _hostResolveShotDamage(shooterId, weaponCfg, pellets) {
+  _hostResolveShotDamage(shooterId, weaponCfg, pellets, origin = null) {
     const practice = this._isTestMode && shooterId === this.localPlayer?.id ? this.practiceChallenges : null;
     const practiceHits = practice ? new Map() : null;
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
@@ -3150,6 +3154,8 @@ export class Game {
         }
       }
     }
+
+    this._hostShootUtilities(shooterId, weaponCfg, pellets, origin);
 
     const damageByVictim = new Map();
     const headByVictim = new Map();
@@ -4376,9 +4382,9 @@ export class Game {
     this.coup.step();
 
     // Atualiza mísseis/RPGs voando no ar (com fumaça na cauda e detecção de impacto)
-    this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId) => {
+    this.world.stepRockets(dt, this.players, (rocket, point, directHitPlayerId, directGrenadeId) => {
       if (this.isHost) {
-        this._hostDetonateRocket(rocket, point, directHitPlayerId);
+        this._hostDetonateRocket(rocket, point, directHitPlayerId, null, directGrenadeId);
       } else {
         // Cliente remove visualmente ao colidir; confirmação de dano vem do host
         this.world.removeRocket(rocket.id);
@@ -4515,6 +4521,8 @@ export class Game {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg) return;
+    const isFiniteVector = (v) => [v?.x, v?.y, v?.z].every(Number.isFinite);
+    if (!isFiniteVector(msg.origin) || !isFiniteVector(msg.velocity)) return;
     if (this.isHost && !this.players.get(shooterId)?.alive) return;
     if (this.isHost && this.objective.limitsWeapons && cfg.id !== 'mgl') return;
     if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher', shooterId) ||
@@ -4635,20 +4643,9 @@ export class Game {
       const impulses = [];
       for (const player of this.players.values()) {
         if (!player.alive) continue;
-        const dx = player.x - point.x;
-        const dy = player.y + 0.9 - point.y;
-        const dz = player.z - point.z;
-        const dist = Math.hypot(dx, dy, dz);
-        if (dist > cfg.radius) continue;
-        const factor = Math.max(0.45, 1 - dist / cfg.radius);
-        const hLen = Math.hypot(dx, dz) || 1;
-        const strength = cfg.impulseStrength * factor;
-        impulses.push({
-          playerId: player.id,
-          x: (dx / hLen) * strength * 0.92,
-          y: Math.max(8.5, strength * 0.72),
-          z: (dz / hLen) * strength * 0.92,
-        });
+        const center = { x: player.x, y: player.y + 0.9, z: player.z };
+        if (Math.hypot(center.x - point.x, center.y - point.y, center.z - point.z) > cfg.radius) continue;
+        impulses.push({ playerId: player.id, ...computeImpulsePush(point, center, cfg) });
       }
       const ev = {
         type: MSG.GRENADE_EXPLODE,
@@ -4658,10 +4655,12 @@ export class Game {
         radius: cfg.radius,
         color: cfg.explosionColor,
         impulses,
-        grenadeImpulses: this._grenadeBlastImpulses(point, cfg.radius),
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
+      this._hostReactUtilities(collectForceReactions(this.world.grenades, this.world.getColliders(), {
+        center: point, radius: cfg.radius, computeGain: (other) => computeImpulsePush(point, other, cfg),
+      }), grenade.shooterId);
       return;
     }
 
@@ -4733,30 +4732,17 @@ export class Game {
       point,
       radius: cfg.radius,
       color: cfg.explosionColor,
-      grenadeImpulses: this._grenadeBlastImpulses(point, cfg.radius),
     };
     this._applyGrenadeExplode(ev);
     this.net.broadcastEvent(ev);
+    const reactions = this._collectBlastUtilityReactions(point, cfg.radius, (dist) => this._grenadeSplashDamage(cfg, dist));
 
     for (const victim of this.players.values()) {
       if (!victim.alive) continue;
       const dist = Math.hypot(victim.x - point.x, victim.y + 0.9 - point.y, victim.z - point.z);
       if (dist <= cfg.radius) {
         const selfFactor = victim.id === grenade.shooterId ? 0.55 : 1;
-        let dmg = 0;
-        if (isMgl) {
-          // MGL: só mata hitkill (100 HP) se a explosão pegar 100% no epicentro!
-          if (dist <= cfg.directRadius) {
-            dmg = Math.round(cfg.damage * selfFactor);
-          } else {
-            const t = (dist - cfg.directRadius) / Math.max(0.1, cfg.radius - cfg.directRadius);
-            const splash = Math.max(18, cfg.maxSplashDamage * (1 - t * 0.78));
-            dmg = Math.round(splash * selfFactor);
-          }
-        } else {
-          const falloff = Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
-          dmg = Math.round(cfg.damage * falloff * selfFactor);
-        }
+        const dmg = Math.round(this._grenadeSplashDamage(cfg, dist) * selfFactor);
         if (dmg > 0) {
           this._hostProcessHit(
             grenade.shooterId,
@@ -4770,24 +4756,73 @@ export class Game {
         }
       }
     }
+    this._hostReactUtilities(reactions, grenade.shooterId);
   }
 
-  _grenadeBlastImpulses(point, radius) {
-    const impulses = [];
+  _grenadeSplashDamage(cfg, dist) {
+    if (cfg.id !== 'mgl') return cfg.damage * Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
+    // MGL: só mata hitkill (100 HP) se a explosão pegar 100% no epicentro!
+    if (dist <= cfg.directRadius) return cfg.damage;
+    const t = (dist - cfg.directRadius) / Math.max(0.1, cfg.radius - cfg.directRadius);
+    return Math.max(18, cfg.maxSplashDamage * (1 - t * 0.78));
+  }
+
+  // Só mata em 100 HP se pegar exatamente no alvo (centro da bomba).
+  _recursionSplashDamage(stage, dist) {
+    const { directRadius, directDamage } = GRENADES.recursion;
+    if (stage.name === 'large' && dist <= directRadius) return directDamage;
+    return Math.round(stage.splashDamage * Math.max(0.25, 1 - (dist / stage.radius) * 0.75));
+  }
+
+  _hostReactUtilities(reactions, ownerId) {
+    resolveReactions(reactions, ownerId, this.world.grenades, {
+      push: (pushes) => {
+        applyUtilityPushes(this.world.grenades, pushes);
+        this.net.broadcastEvent({ type: MSG.GRENADE_PUSH, pushes });
+      },
+      detonate: (grenade) => this._hostDetonateGrenade(grenade, { x: grenade.x, y: grenade.y, z: grenade.z }),
+    });
+  }
+
+  _collectBlastUtilityReactions(center, radius, damageAt, excludeId = null) {
+    return collectBlastReactions(this.world.grenades, this.world.getColliders(), { center, radius, damageAt, excludeId });
+  }
+
+  _hostShootUtilities(shooterId, weaponCfg, pellets, origin) {
+    if (weaponCfg.explosive || weaponCfg.isGrenadeLauncher) return;
+    const shooter = this.players.get(shooterId);
+    this._hostReactUtilities(collectShotReactions(pellets, this.world.grenades, {
+      damage: weaponCfg.damage,
+      maxPellets: weaponCfg.pellets ?? 1,
+      origin: origin ?? (shooter && { x: shooter.x, y: shooter.y + PLAYER.EYE_HEIGHT, z: shooter.z }),
+    }), shooterId);
+  }
+
+  _collectRocketUtilityReactions(rocket, point, directGrenadeId) {
+    const cfg = WEAPONS[rocket.weaponId];
+    const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
     const colliders = this.world.getColliders();
-    for (const grenade of this.world.grenades.values()) {
-      const dx = grenade.x - point.x;
-      const dy = grenade.y - point.y;
-      const dz = grenade.z - point.z;
-      const distance = Math.hypot(dx, dy, dz);
-      if (distance >= radius || !hasLineOfSight(point.x, point.y, point.z, grenade.x, grenade.y, grenade.z, colliders)) continue;
-      const strength = 14 * (1 - distance / radius);
-      const scale = distance > 0.001 ? 1 / distance : 0;
-      impulses.push({ id: grenade.id, x: grenade.x, y: grenade.y, z: grenade.z,
-        vx: grenade.vx + dx * scale * strength, vy: grenade.vy + Math.max(0.35, dy * scale) * strength,
-        vz: grenade.vz + dz * scale * strength });
+    const radius = rocket.splashRadius;
+    if (cfg?.windImpulse || cfg?.utilityImpact === 'pull') {
+      const computeGain = cfg.windImpulse
+        ? (grenade) => computeWindPush(rocket, point, grenade, { radius, strength: cfg.windImpulse })
+        : (grenade) => computeGravityPull(grenade, source);
+      return collectForceReactions(this.world.grenades, colliders, { center: source, radius, computeGain });
     }
-    return impulses;
+    if (!(rocket.damage > 0)) return [];
+    let hits = [];
+    const direct = this.world.grenades.get(directGrenadeId);
+    if (direct) {
+      const from = { x: point.x - rocket.dx, y: point.y - rocket.dy, z: point.z - rocket.dz };
+      hits = collectShotReactions([{ hitGrenadeId: direct.id, hitPoint: point }], this.world.grenades, {
+        damage: rocket.damage, maxPellets: 1, origin: from,
+      });
+    }
+    if (cfg?.isThrowingKnife || cfg?.utilityImpact === 'pellet' || cfg?.utilityImpact === 'flare') return hits;
+    const blastRadius = radius || 4.5;
+    const damage = this._rocketBlastDamage(rocket, point);
+    return hits.concat(this._collectBlastUtilityReactions(source, blastRadius,
+      (dist) => damage * Math.max(0.25, 1 - (dist / blastRadius) * 0.75), directGrenadeId));
   }
 
   _hostTriggerRecursionStage({ id, shooterId, center, stage }) {
@@ -4805,35 +4840,30 @@ export class Game {
       const ev = {
         type: MSG.GRENADE_EXPLODE,
         id: `${id}-${stage.name}-${i}`,
+        grenadeId: id,
         grenadeType: 'recursion',
         stage: stage.name,
         point: pt,
         radius: stage.radius,
         color: stage.color,
-        grenadeImpulses: this._grenadeBlastImpulses(pt, stage.radius),
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
+      const reactions = this._collectBlastUtilityReactions(pt, stage.radius, (dist) => this._recursionSplashDamage(stage, dist));
 
       for (const victim of this.players.values()) {
         if (!victim.alive) continue;
         const dist = Math.hypot(victim.x - pt.x, victim.y + 0.9 - pt.y, victim.z - pt.z);
         if (dist > stage.radius) continue;
 
-        let dmg;
-        // Só mata em 100 HP se pegar exatamente no alvo (centro da bomba)
-        if (stage.name === 'large' && dist <= cfg.directRadius) {
-          dmg = cfg.directDamage;
-        } else {
-          const falloff = Math.max(0.25, 1 - (dist / stage.radius) * 0.75);
-          dmg = Math.round(stage.splashDamage * falloff);
-        }
+        const dmg = this._recursionSplashDamage(stage, dist);
         const selfFactor = victim.id === shooterId ? 0.5 : 1;
         const finalDmg = Math.round(dmg * selfFactor);
         if (finalDmg > 0) {
           this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, null, 'Bomba de Recursão');
         }
       }
+      this._hostReactUtilities(reactions, shooterId);
     }
   }
 
@@ -4934,17 +4964,8 @@ export class Game {
 
   _applyGrenadeExplode(msg) {
     this.world.removeGrenade(msg.id);
-    for (const impulse of msg.grenadeImpulses || []) {
-      const grenade = this.world.grenades.get(impulse.id);
-      if (!grenade) continue;
-      grenade.x = impulse.x;
-      grenade.y = impulse.y;
-      grenade.z = impulse.z;
-      grenade.vx = impulse.vx;
-      grenade.vy = impulse.vy;
-      grenade.vz = impulse.vz;
-      grenade.group.position.set(impulse.x, impulse.y, impulse.z);
-    }
+    // As ondas da Recursão têm id próprio: o convidado também remove a granada original.
+    if (msg.grenadeId) this.world.removeGrenade(msg.grenadeId);
     const local = this.localPlayer;
     const dist = local
       ? Math.hypot(local.x - msg.point.x, local.y + 1.2 - msg.point.y, local.z - msg.point.z)
@@ -5676,7 +5697,7 @@ export class Game {
         p.getHitMeshes(targetMeshes);
       }
     }
-    const rocketMeshes = this.world.getRocketHitMeshes();
+    const rocketMeshes = this.world.getGrenadeHitMeshes(this.world.getRocketHitMeshes());
 
     const pellets = this.weapon.performHitscan(
       origin,
@@ -5707,6 +5728,8 @@ export class Game {
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
       } else if (p.hitPlayerId) {
         this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
+      } else if (p.hitGrenadeId) {
+        this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
       }
     }
 
@@ -5714,7 +5737,7 @@ export class Game {
     this.net.broadcastEvent(shotMsg);
 
     if (this.isHost) {
-      this._hostResolveShotDamage(local.id, cfg, pellets);
+      this._hostResolveShotDamage(local.id, cfg, pellets, origin);
     }
   }
 
