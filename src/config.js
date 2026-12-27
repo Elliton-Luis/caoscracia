@@ -1451,7 +1451,8 @@ export const EFFECTS = {
 };
 
 // Utilitários arremessáveis (o jogador escolhe 2 para usar nas teclas [Q] e [Z]):
-export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex'];
+export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex',
+  'frog_mine', 'c4', 'instant_wall', 'trampoline'];
 export const DEFAULT_UTILITIES = ['frag', 'flash'];
 
 export const GRENADES = {
@@ -1567,6 +1568,51 @@ export const GRENADES = {
     damage: 20,
     color: 0x6366f1,
     explosionColor: 0x818cf8,
+  },
+  frog_mine: {
+    id: 'frog_mine',
+    name: 'Mina de Sapo',
+    icon: '🐸',
+    summary: 'Um sapo que pula e explode quando o rival chega perto · 30s recarga',
+    placed: true,
+    cooldown: 30,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x3fbf2f,
+  },
+  c4: {
+    id: 'c4',
+    name: 'C4',
+    icon: '🧨',
+    summary: 'Gruda onde bate; a mesma tecla explode · 35s recarga',
+    placed: true,
+    sticks: true,
+    cooldown: 35,
+    fuse: 6,
+    throwSpeed: 17,
+    color: 0xd9c48f,
+  },
+  instant_wall: {
+    id: 'instant_wall',
+    name: 'Muro Instantâneo',
+    icon: '🧱',
+    summary: 'Ergue um muro que para tiros e jogadores por 12s · 30s recarga',
+    placed: true,
+    cooldown: 30,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x7fa7bd,
+  },
+  trampoline: {
+    id: 'trampoline',
+    name: 'Cama Elástica',
+    icon: '🤸',
+    summary: 'Lança para o alto quem pisa nela, por 15s · 25s recarga',
+    placed: true,
+    cooldown: 25,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x1d3fa8,
   },
   // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, só dá hitkill no centro 100%)
   mgl: {

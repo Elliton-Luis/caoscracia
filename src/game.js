@@ -23,6 +23,10 @@ import { hitsRival, maxFireRateBoost } from './hit_streak.js';
 import { applyLotteryShot, hostFireIncomingLottery, requestLotteryShot, spawnOwnConfetti } from './lottery_effects.js';
 import { creditDamage, isLotteryProjectile } from './lottery_shot.js';
 import { grenadeLaunch } from './grenade_launch.js';
+import { PlacedItems } from './placed_items.js';
+import { explodeInFlight, pressDetonator } from './placed_items_detonator.js';
+import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeItems } from './placed_items_damage.js';
+import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { admitStun, applyStun, cannotAttack, freezeInput, isStunned, sparkStunnedPlayers } from './stun.js';
 import {
@@ -57,12 +61,23 @@ const EVENTS_WITHOUT_WORLD = new Set([
 const EVENTS_DURING_RULE_VOTE = new Set([
   MSG.HELLO, MSG.WELCOME, MSG.PLAYER_JOINED, MSG.PLAYER_LEFT,
   MSG.RULE_VOTE_REQUEST, MSG.RULE_VOTE_CAST, MSG.RULE_VOTE_STATE, MSG.FLAG_STATE, MSG.OBJECTIVE_STATE, MSG.TEAM_STATE, MSG.PARTY_STATE, MSG.PING, MSG.PONG,
+  MSG.PLACED_ADD, MSG.PLACED_HURT, MSG.PLACED_REMOVE, MSG.PLACED_TRIGGER,
 ]);
 
 const SETTINGS_KEY = 'arena97_settings_v1';
 const BASE_FOV = 75;
 // Velocidade vertical mínima para tratar um jogador remoto como no ar.
 const AIRBORNE_MIN_SPEED = 0.01;
+// Recarga das utilitárias de colocar no host: 10% de folga para o atraso da rede.
+const PLACED_COOLDOWN_TOLERANCE_MS = 900;
+// Colocar objeto pede o prefixo `gr-<jogador>-`. As outras só não podem imitar o id de outra pessoa
+// (`gr-<outro>-`, ou `<outro>-mgl-` dos lançadores).
+const isOwnThrowId = (id, playerId, cfg) => {
+  if (typeof id !== 'string') return false;
+  if (id.startsWith(`gr-${playerId}-`)) return true;
+  if (cfg.placed || id.startsWith('gr-')) return false;
+  return !id.includes('-mgl-') || id.startsWith(`${playerId}-mgl-`);
+};
 const markerFrustum = new THREE.Frustum();
 const markerProjection = new THREE.Matrix4();
 const markerBounds = new THREE.Sphere(new THREE.Vector3(), 3.4);
@@ -680,6 +695,7 @@ export class Game {
     if (this.world && this.mapData?.id === baseMap.id && Boolean(this.mapData.flagTower) === withFlag) return;
     const nextMap = withFlag ? addFlagTower(baseMap) : baseMap;
     if (this.world) {
+      this.placed.clear();
       this.world.dispose();
     }
     this._firePatches.clear();
@@ -701,6 +717,7 @@ export class Game {
 
   _releaseWorld() {
     this._setSceneVisible(false);
+    this.placed.clear();
     this.world?.dispose?.();
     this.world = null;
     this.mapData = MAPS[MATCH.DEFAULT_MAP];
@@ -971,6 +988,7 @@ export class Game {
     this.roulette.clear();
     this._grenadeCooldowns = this._createEmptyUtilityCooldowns();
     this._lastUtilityThrowAt.clear();
+    this.placed.clear();
     this._firePatches.clear();
     this._smokeClouds?.clear();
     this._pendingExplosions = [];
@@ -1073,6 +1091,11 @@ export class Game {
 
   _addScreenShake(amount) {
     this._screenShake = Math.min(1.2, this._screenShake + amount);
+  }
+
+  // Criado no primeiro uso, junto do resto do estado da partida.
+  get placed() {
+    return (this._placedItems ??= new PlacedItems(this));
   }
 
   _createEmptyUtilityCooldowns() {
@@ -1347,6 +1370,7 @@ export class Game {
     this._setMapVoteOpen(false);
     this._setScoped(false);
 
+    this.placed.clear();
     this._loadMap(mapId);
     this._resetFlagRound();
     this.objective.start();
@@ -1565,6 +1589,7 @@ export class Game {
 
   _applyMatchEnd(rankings, winnerId = null, teamResult = null) {
     this._matchEnded = true;
+    this.placed.clear();
     this._matchRemainingSec = 0;
     this._resetRuleRound();
     this._setScoped(false);
@@ -2071,6 +2096,7 @@ export class Game {
         this._dropFlag(p);
         this.coup.removePlayer(p);
       }
+      this.placed.removeOwner(peerId);
       this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
       p.disposeVisuals();
       this.players.delete(peerId);
@@ -2202,6 +2228,7 @@ export class Game {
           matchMinutes: this._matchDurationMin,
           matchRemainingSec: this._matchRemainingSec,
           players: playersPayload,
+          placedItems: this.placed.snapshot(),
           firePatches: [...this._firePatches].map(([id, { point, remaining }]) => ({ id, point, duration: remaining })),
           coupState: this.coup.welcomeState(peerId),
           ruleVote: !this.coup.active && this._roomMode !== 'normal' && (this._roomMode === 'democracy' || this._ruleRound.nextVoteAt > 0)
@@ -2395,6 +2422,7 @@ export class Game {
         }
         // Antes do fogo: o primeiro estado da rodada limpa a arena.
         this.coup.receiveWelcome(msg.coupState, msg.players);
+        this.placed.restore(msg.placedItems);
         for (const patch of msg.firePatches || []) this._addFirePatch(patch);
         if (msg.ruleVote && this._roomMode !== 'normal') this._applyRuleVoteState(msg.ruleVote);
         if (msg.hunterPose) this.world.hunter?.receive(msg.hunterPose);
@@ -2415,6 +2443,7 @@ export class Game {
       }
 
       case MSG.PLAYER_LEFT: {
+        this.placed.removeOwner(msg.id);
         const p = this.players.get(msg.id);
         if (p) {
           this.ui.addPlayerPresenceCard(p.name, false, p.appearance);
@@ -2459,6 +2488,15 @@ export class Game {
       }
       case MSG.GRENADE_PUSH: {
         if (!this.isHost) applyUtilityPushes(this.world.grenades, msg.pushes);
+        break;
+      }
+
+      case MSG.PLACED_ADD:
+      case MSG.PLACED_HURT:
+      case MSG.PLACED_REMOVE:
+      case MSG.PLACED_TRIGGER:
+      case MSG.PLACED_DETONATE: {
+        this.placed.receive(peerId, msg);
         break;
       }
 
@@ -2777,6 +2815,7 @@ export class Game {
     // Colhe antes do dano (a granada de quem morre agora não reage) e resolve depois dele (o crédito é do míssil).
     const reactions = this._collectRocketUtilityReactions(rocket, point, directGrenadeId);
     this._hostDamageRocketVictims(rocket, point, directHitPlayerId, detonatedById);
+    hitItemsWithRocket(this.placed, rocket, weaponCfg, point, detonatedById || rocket.shooterId);
     this._hostReactUtilities(reactions, detonatedById || rocket.shooterId);
   }
 
@@ -3220,6 +3259,7 @@ export class Game {
     }
 
     this._hostShootUtilities(shooterId, weaponCfg, pellets, origin);
+    shootItems(this.placed, shooterId, weaponCfg, pellets, (distance) => computeWeaponDamage(weaponCfg, false, distance));
 
     const damageByVictim = new Map();
     const headByVictim = new Map();
@@ -3331,6 +3371,7 @@ export class Game {
             this._hostProcessHit(shooterId, victim.id, splash, false, false, weaponCfg.id);
           }
         }
+        blastItems(this.placed, pt, radius, (dist) => Math.max(8, 22 * (1 - dist / radius)), shooterId);
       }
     }
   }
@@ -3713,6 +3754,7 @@ export class Game {
   }
 
   _applyDeathEvent(msg) {
+    this.placed.removeOwner(msg.victimId, 'c4');
     const attacker = this.players.get(msg.attackerId);
     const victim = this.players.get(msg.victimId);
     if (!victim) return;
@@ -4196,6 +4238,7 @@ export class Game {
       local.crouching = Boolean(moveInput.crouch);
       const targetEye = local.crouching ? this._chaosPhysics.CROUCH_EYE_HEIGHT : this._chaosPhysics.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
+      this.placed.moveBody(local);
       stepPlayerPhysics(
         local,
         moveInput,
@@ -4376,6 +4419,7 @@ export class Game {
       for (const player of this.players.values()) {
         if (player.isDummy && player.alive) {
           this._stepGravityPull(player, dt);
+          this.placed.moveBody(player);
           const levitating = player.oddStatus.levitate > this._gameTimeMs;
           if (player.practiceBot || this.world.hurricane || !player.grounded || levitating || Math.hypot(player.vx, player.vz) > 0.01) {
             const slip = player.oddStatus.slip > this._gameTimeMs;
@@ -4457,6 +4501,7 @@ export class Game {
     }
     if (this.isHost) this.objective.zone.step();
     if (this.isHost && this.world.hunter) {
+      this.placed.moveBody(this.world.hunter, HUNTER_RADIUS, HUNTER_HEIGHT);
       const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps(), this.mapData);
       if (victim) this._hostKillPlayer(victim, null, { cause: 'hunter', weaponName: 'Toque do Caçador' });
     }
@@ -4480,6 +4525,8 @@ export class Game {
           this.audio.playExplosion(true, point);
         }
       }
+    }, (rocket, point, placedId) => {
+      if (this.isHost) bounceRocketOnItem(this.placed, rocket, WEAPONS[rocket.weaponId], point, placedId);
     });
 
     // Atualiza invisibilidade da Camuflagem Óptica (expira em 10s ou imediatamente ao trocar de arma)
@@ -4498,6 +4545,8 @@ export class Game {
       (grenade, point) => {
         if (this.isHost) {
           this._hostDetonateGrenade(grenade, point);
+        } else if (GRENADES[grenade.grenadeType]?.placed) {
+          this.placed.restOnGuest(grenade);
         } else {
           this.world.removeGrenade(grenade.id);
         }
@@ -4510,6 +4559,8 @@ export class Game {
         }
       }
     );
+
+    this.placed.step(dt);
 
     // Processa camadas agendadas da Bomba de Recursão (Grande -> Média -> Pequena)
     if (this.isHost && this._pendingExplosions.length > 0) {
@@ -4549,6 +4600,7 @@ export class Game {
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
     if (!cfg || !local?.alive || isStunned(local, this._gameTimeMs)) return;
+    if (pressDetonator(this.placed, grenadeId)) return;
 
     const infinite = this._chaosEffects.infiniteAmmo;
     const elapsed = this._gameTimeMs - (this._lastUtilityThrowAt.get(grenadeId) ?? -Infinity);
@@ -4598,6 +4650,9 @@ export class Game {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
     if (!cfg || isLotteryProjectile(msg.id)) return;
+    // O convidado só usa ids com o prefixo dele: não reserva nem repete o de outra pessoa.
+    if (this.isHost && !isOwnThrowId(msg.id, peerId, cfg)) return;
+    if (cfg.placed && this.placed.has(msg.id)) return;
     const isFiniteVector = (v) => [v?.x, v?.y, v?.z].every(Number.isFinite);
     if (!isFiniteVector(msg.origin) || !isFiniteVector(msg.velocity)) return;
     if (this.isHost && (!this.players.get(shooterId)?.alive || isStunned(this.players.get(shooterId), this._gameTimeMs))) return;
@@ -4616,6 +4671,9 @@ export class Game {
         } else if (cfg.id === 'molotov') {
           if (now < (shooter.nextMolotovAt ?? 0)) return;
           shooter.nextMolotovAt = now + cfg.cooldown * 1000;
+        } else if (cfg.placed) {
+          if (now < (shooter.nextPlacedAt.get(cfg.id) ?? 0)) return;
+          shooter.nextPlacedAt.set(cfg.id, now + cfg.cooldown * PLACED_COOLDOWN_TOLERANCE_MS);
         }
       }
       shooter.spawnProtectionTimer = 0;
@@ -4646,6 +4704,11 @@ export class Game {
     const cfg = GRENADES[grenade.grenadeType];
     if (!cfg) return;
     this.world.removeGrenade(grenade.id);
+
+    if (cfg.placed) {
+      this.placed.settle(grenade, point);
+      return;
+    }
 
     if (cfg.id === 'flash') {
       const ev = {
@@ -4797,6 +4860,7 @@ export class Game {
       };
       this._applyGrenadeExplode(ev);
       this.net.broadcastEvent(ev);
+      blastItems(this.placed, point, cfg.radius, () => cfg.damage, grenade.shooterId);
       return;
     }
 
@@ -4832,6 +4896,7 @@ export class Game {
         }
       }
     }
+    blastItems(this.placed, point, cfg.radius, (dist) => this._grenadeSplashDamage(cfg, dist), grenade.shooterId);
     this._hostReactUtilities(reactions, grenade.shooterId);
   }
 
@@ -4856,7 +4921,10 @@ export class Game {
         applyUtilityPushes(this.world.grenades, pushes);
         this.net.broadcastEvent({ type: MSG.GRENADE_PUSH, pushes });
       },
-      detonate: (grenade) => this._hostDetonateGrenade(grenade, { x: grenade.x, y: grenade.y, z: grenade.z }),
+      // Mina e C4 destruídas no ar explodem, como as que já estão no mapa.
+      detonate: (grenade) => (grenade.grenadeType === 'c4' || grenade.grenadeType === 'frog_mine'
+        ? explodeInFlight(this.placed, grenade, ownerId)
+        : this._hostDetonateGrenade(grenade, { x: grenade.x, y: grenade.y, z: grenade.z })),
     });
   }
 
@@ -4939,6 +5007,7 @@ export class Game {
           this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, ...creditDamage(id, null, 'Bomba de Recursão'));
         }
       }
+      blastItems(this.placed, pt, stage.radius, (dist) => this._recursionSplashDamage(stage, dist), shooterId);
       this._hostReactUtilities(reactions, shooterId);
     }
   }
@@ -5393,6 +5462,7 @@ export class Game {
 
     if (this.isHost) {
       this._hostResolveMelee(local.id, cfg, isSkill, hits);
+      strikeItems(this.placed, local, cfg, isSkill, meleeMsg.dir);
     }
   }
 
@@ -5494,6 +5564,7 @@ export class Game {
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, attackerId }, peerId);
       this._hostResolveMelee(attackerId, cfg, Boolean(msg.isSkill), msg.hits || []);
+      if (!cannotAttack(attacker, this._gameTimeMs)) strikeItems(this.placed, attacker, cfg, Boolean(msg.isSkill), msg.dir);
     }
   }
 

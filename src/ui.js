@@ -1717,6 +1717,10 @@ export class UI {
     }
   }
 
+  setDetonatorReady(ready) {
+    this._detonatorReady = ready;
+  }
+
   updateGrenadeCooldowns(cooldowns, infinite = false, equippedUtilities = null) {
     if (equippedUtilities) {
       this._equippedUtilities = this._sanitizeUtilities(equippedUtilities);
@@ -1736,12 +1740,14 @@ export class UI {
       }
       const rem = cooldowns[utilId] || 0;
       const ready = infinite || rem <= 0.05;
-      const text = infinite ? '∞' : ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
+      const detonates = utilId === 'c4' && this._detonatorReady;
+      const text = detonates ? 'DETONAR' : infinite ? '∞' : ready ? 'PRONTA' : `${Math.ceil(rem)}s`;
       const cacheKey = `${item.idx}:${utilId}`;
       if (this._lastUtilText[cacheKey] !== text) {
         this._lastUtilText[cacheKey] = text;
         item.label.textContent = text;
-        item.slot.classList.toggle('ready', ready);
+        item.slot.classList.toggle('ready', ready || detonates);
+        item.slot.classList.toggle('detonate', detonates);
       }
     }
   }

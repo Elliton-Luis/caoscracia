@@ -8,7 +8,7 @@ import { SHELTER_DEPTH, findUpperEye, pickTwoFloorSpawn } from './upper_floor.js
 import { LeaderMarker } from './leader_marker.js';
 import { ZoneMarker } from './zone_marker.js';
 import { TeamMarkers } from './team_markers.js';
-import { EFFECTS, PLAYER, WEAPONS } from './config.js';
+import { EFFECTS, GRENADES, PLAYER, WEAPONS } from './config.js';
 import { buildCollidersFromMap, getRampHeightAt, hasLineOfSight, isOverHole } from './physics.js';
 import { createRampGeometry, createRampTrimGeometry } from './ramp_geometry.js';
 import { findRampCeiling, isStuckUnderRamp } from './ramp_solid.js';
@@ -48,6 +48,19 @@ const _zNeg = new THREE.Vector3(0, 0, -1);
 const BLACKOUT_LIGHT_SCALE = 0.35;
 
 const SPARK_GRAVITY = 14;
+
+// Normal da face da caixa em que o ponto está.
+function setFaceNormal(point, { min, max }, out) {
+  let best = Infinity;
+  for (const axis of ['x', 'y', 'z']) {
+    for (const [face, sign] of [[min[axis], -1], [max[axis], 1]]) {
+      const gap = Math.abs(point[axis] - face);
+      if (gap >= best) continue;
+      best = gap;
+      out.set(0, 0, 0)[axis] = sign;
+    }
+  }
+}
 
 export class World {
   constructor(scene, mapData) {
@@ -731,6 +744,42 @@ export class World {
     return this.colliders;
   }
 
+  // O Caçador só refaz a rota quando a lista de blocos é outra.
+  _replaceColliders(list) {
+    Object.defineProperty(list, 'ramps', { value: this.colliders.ramps ?? this.ramps });
+    this.colliders = list;
+  }
+
+  addPlacedSolid(mesh, box) {
+    (this.placedSolids ??= new Set()).add(box);
+    this._replaceColliders([...this.colliders, box]);
+    this.solidMeshes.push(mesh);
+    this.spatialGrid?.add(mesh);
+  }
+
+  removePlacedSolid(mesh, box) {
+    this.placedSolids?.delete(box);
+    this._replaceColliders(this.colliders.filter((other) => other !== box));
+    const index = this.solidMeshes.indexOf(mesh);
+    if (index >= 0) this.solidMeshes.splice(index, 1);
+    this.spatialGrid?.remove(mesh);
+  }
+
+  addPlacedTarget(id, hitMesh, box) {
+    const bounds = new THREE.Box3(new THREE.Vector3(box.minX, box.minY, box.minZ), new THREE.Vector3(box.maxX, box.maxY, box.maxZ));
+    (this.placedTargets ??= new Map()).set(id, { hitMesh, bounds });
+  }
+
+  removePlacedTarget(id) {
+    this.placedTargets?.delete(id);
+  }
+
+  // Marca de tiro ou corte no Muro ficaria no ar depois que ele sumisse.
+  isOnPlacedSolid(point) {
+    return [...(this.placedSolids ?? [])].some((box) => point.x >= box.minX - 0.05 && point.x <= box.maxX + 0.05 &&
+      point.y >= box.minY - 0.05 && point.y <= box.maxY + 0.05 && point.z >= box.minZ - 0.05 && point.z <= box.maxZ + 0.05);
+  }
+
   setChaosIce(active) {
     this._chaosIce = Boolean(active);
     this.floorMesh.material = active ? this.materials.ice : this.baseFloorMaterial;
@@ -943,7 +992,7 @@ export class World {
   }
 
   addBulletHole(point, normal, lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
-    if (!point || !normal) return;
+    if (!point || !normal || this.isOnPlacedSolid(point)) return;
 
     const idx = this.holeCursor;
     this.holeCursor = (this.holeCursor + 1) % this.holeSlots.length;
@@ -968,7 +1017,7 @@ export class World {
   }
 
   addMeleeMark(point, normal, markType = 'slash', lifetime = EFFECTS.BULLET_HOLE_LIFETIME) {
-    if (!point || !normal) return;
+    if (!point || !normal || this.isOnPlacedSolid(point)) return;
     _normal.set(normal.x, normal.y, normal.z).normalize();
 
     if (markType === 'dent') {
@@ -1471,8 +1520,10 @@ export class World {
     return r;
   }
 
-  stepRockets(dt, players, onDetonate) {
+  // `onPlacedBounce` avisa cada quique num objeto colocado, antes de o projétil mudar de direção.
+  stepRockets(dt, players, onDetonate, onPlacedBounce = null) {
     const toDetonate = [];
+    this._onPlacedBounce = onPlacedBounce;
 
     for (const r of this.rockets.values()) {
       r.age += dt;
@@ -1496,6 +1547,9 @@ export class World {
 
     const utility = this._detonateOnUtility(r, stepDist);
     if (utility) return utility;
+
+    const placed = this._collideRocketWithPlaced(r, stepDist);
+    if (placed) return placed.detonation;
 
     const wall = this._collideRocketWithSolids(r, stepDist);
     if (wall) return wall.detonation;
@@ -1549,8 +1603,9 @@ export class World {
       if (hit.face && r.age < r.maxAge) {
         _normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
         const isFloor = _normal.y > 0.55;
-        const canBounce = r.infiniteBounce || (r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0);
-        if (canBounce) {
+        if (this._canRocketBounce(r, isFloor)) {
+          const placedId = hit.object.userData.placedId;
+          if (placedId !== undefined) this._onPlacedBounce?.(r, hit.point, placedId);
           this._bounceRocket(r, hit, isFloor);
           return { detonation: null };
         }
@@ -1559,6 +1614,10 @@ export class World {
       return { detonation: { rocket: r, point, directHitPlayerId: null } };
     }
     return null;
+  }
+
+  _canRocketBounce(r, isFloor) {
+    return r.infiniteBounce || (r.infiniteFloorBounce ? isFloor : r.bouncesLeft > 0);
   }
 
   // Usa em _normal a normal da superfície atingida.
@@ -1616,6 +1675,29 @@ export class World {
     const { point, grenade } = touched;
     if (!hasLineOfSight(r.x, r.y, r.z, point.x, point.y, point.z, this.getColliders())) return null;
     return { rocket: r, point, directHitPlayerId: null, directHitGrenadeId: grenade.id };
+  }
+
+  // Mina, C4 e Cama não são blocos: o projétil que quica bate neles e segue, os outros estouram.
+  _collideRocketWithPlaced(r, stepDist) {
+    if (!this.placedTargets?.size || !(r.damage > 0) || WEAPONS[r.weaponId]?.windImpulse) return null;
+    _from.set(r.x, r.y, r.z);
+    _dir.set(r.dx, r.dy, r.dz);
+    this._rocketRay.set(_from, _dir);
+    for (const [id, { bounds }] of this.placedTargets) {
+      const entry = this._rocketRay.ray.intersectBox(bounds, _pos);
+      if (!entry || entry.distanceTo(_from) > stepDist) continue;
+      if (!hasLineOfSight(r.x, r.y, r.z, entry.x, entry.y, entry.z, this.getColliders())) continue;
+      const point = entry.clone();
+      setFaceNormal(point, bounds, _normal);
+      const isFloor = _normal.y > 0.55;
+      if (r.age < r.maxAge && this._canRocketBounce(r, isFloor)) {
+        this._onPlacedBounce?.(r, point, id);
+        this._bounceRocket(r, { point }, isFloor);
+        return { detonation: null };
+      }
+      return { detonation: { rocket: r, point: { x: point.x, y: point.y, z: point.z }, directHitPlayerId: null } };
+    }
+    return null;
   }
 
   _trailRocketSmoke(r, dt) {
@@ -1745,6 +1827,8 @@ export class World {
     const g = {
       id,
       shooterId,
+      ownerId: shooterId,
+      throwYaw: Math.atan2(-velocity.x, -velocity.z),
       grenadeType,
       x: origin.x,
       y: origin.y,
@@ -1771,6 +1855,7 @@ export class World {
       g.group.updateMatrixWorld(true);
       out.push(g.hitMesh);
     }
+    for (const { hitMesh } of this.placedTargets?.values() ?? []) out.push(hitMesh);
     return out;
   }
 
@@ -1788,6 +1873,12 @@ export class World {
     const maxBound = this.mapData.size / 2 - r;
 
     for (const g of this.grenades.values()) {
+      // Utilitária de colocar já parada no convidado: só espera o aviso do host.
+      if (g.restLeft !== undefined) {
+        g.restLeft -= dt;
+        if (g.restLeft <= 0) this.removeGrenade(g.id);
+        continue;
+      }
       g.fuse -= dt;
       g.age += dt;
       if (this.hurricane) applyHurricaneWind(this.hurricane, g, dt);
@@ -1904,12 +1995,19 @@ export class World {
       g.group.rotation.x += g.vz * dt * 2.5;
       g.group.rotation.z -= g.vx * dt * 2.5;
 
+      // A C4 gruda no primeiro toque; as outras de colocar assentam no primeiro piso.
+      const config = GRENADES[g.grenadeType];
+      const settles = Boolean(config?.placed) && (nextY <= floorY || (config.sticks && bounced));
+      if (settles) {
+        g.touched = true;
+        if (config.sticks) this._stickToWall(g, from, { x: hitX, z: hitZ }, r);
+      }
       const shatters = g.grenadeType === 'molotov' && (bounced || nextY <= floorY);
-      if (bounced && !shatters && onBounce) {
+      if (bounced && !shatters && !settles && onBounce) {
         onBounce(g);
       }
 
-      if (shatters || g.fuse <= 0) {
+      if (shatters || settles || g.fuse <= 0) {
         toDetonate.push({
           grenade: g,
           point: { x: g.x, y: g.y, z: g.z },
@@ -2091,6 +2189,24 @@ export class World {
         this.fireInstances.setColor(i, _color.setHex(f.colorHex).multiplyScalar(opacity));
       }
     }
+  }
+
+  // Encosta a C4 na face da parede em que bateu, em vez de um passo antes dela.
+  _stickToWall(g, from, hit, r) {
+    for (const axis of ['x', 'z']) {
+      if (!hit[axis]) continue;
+      const other = axis === 'x' ? 'z' : 'x';
+      const [upper, side] = [axis.toUpperCase(), other.toUpperCase()];
+      const forward = g[`v${axis}`] < 0;
+      const box = this.colliders.find((b) => from.y + r > b.minY && from.y - r < b.maxY &&
+        from[other] + r > b[`min${side}`] && from[other] - r < b[`max${side}`] &&
+        (forward ? b[`min${upper}`] - from[axis] >= -r : from[axis] - b[`max${upper}`] >= -r) &&
+        Math.abs((forward ? b[`min${upper}`] : b[`max${upper}`]) - from[axis]) < 0.8);
+      if (!box) continue;
+      g[axis] = forward ? box[`min${upper}`] - r : box[`max${upper}`] + r;
+      g.y = from.y;
+    }
+    g.group.position.set(g.x, g.y, g.z);
   }
 
   dispose() {

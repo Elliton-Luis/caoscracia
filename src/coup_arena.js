@@ -73,6 +73,7 @@ export function findTeamSpawns(mapData, center, count, facing) {
 
 export function resetArena(game) {
   const { world, weapon } = game;
+  game.placed?.clear();
   for (const id of [...(world?.rockets?.keys() ?? [])]) world.removeRocket(id);
   for (const id of [...(world?.grenades?.keys() ?? [])]) world.removeGrenade(id);
   game._firePatches?.clear();
@@ -90,6 +91,7 @@ export function resetArena(game) {
     player.weaponSwitchReadyAt = player.cloakUntil = player.cloakReadyAt = player.nextMolotovAt = 0;
     player.knifeThrowStarted = player.knifeThrowRelease = null;
     player.lastUtilityThrowAt?.clear();
+    player.nextPlacedAt?.clear();
     player.abilityReadyAt?.clear();
   }
 }

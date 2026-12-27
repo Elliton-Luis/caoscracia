@@ -112,35 +112,42 @@ export class SpatialMeshGrid {
     this.globalMeshes = [];
     this._stamp = 0;
     this._out = [];
-    const box = new THREE.Box3();
+    for (const mesh of meshes) this.add(mesh);
+  }
 
-    for (const mesh of meshes) {
-      mesh.updateMatrixWorld?.(true);
-      box.setFromObject(mesh);
-      if (box.isEmpty()) {
-        this.globalMeshes.push(mesh);
-        continue;
-      }
-      const minX = Math.floor(box.min.x / cellSize);
-      const maxX = Math.floor(box.max.x / cellSize);
-      const minZ = Math.floor(box.min.z / cellSize);
-      const maxZ = Math.floor(box.max.z / cellSize);
-      const span = (maxX - minX + 1) * (maxZ - minZ + 1);
-      if (span > 36) {
-        this.globalMeshes.push(mesh);
-        continue;
-      }
-      for (let cx = minX; cx <= maxX; cx++) {
-        for (let cz = minZ; cz <= maxZ; cz++) {
-          const key = `${cx},${cz}`;
-          let bucket = this.cells.get(key);
-          if (!bucket) {
-            bucket = [];
-            this.cells.set(key, bucket);
-          }
-          bucket.push(mesh);
+  add(mesh) {
+    const cellSize = this.cellSize;
+    mesh.updateMatrixWorld?.(true);
+    const box = new THREE.Box3().setFromObject(mesh);
+    if (box.isEmpty()) {
+      this.globalMeshes.push(mesh);
+      return;
+    }
+    const minX = Math.floor(box.min.x / cellSize);
+    const maxX = Math.floor(box.max.x / cellSize);
+    const minZ = Math.floor(box.min.z / cellSize);
+    const maxZ = Math.floor(box.max.z / cellSize);
+    if ((maxX - minX + 1) * (maxZ - minZ + 1) > 36) {
+      this.globalMeshes.push(mesh);
+      return;
+    }
+    for (let cx = minX; cx <= maxX; cx++) {
+      for (let cz = minZ; cz <= maxZ; cz++) {
+        const key = `${cx},${cz}`;
+        let bucket = this.cells.get(key);
+        if (!bucket) {
+          bucket = [];
+          this.cells.set(key, bucket);
         }
+        bucket.push(mesh);
       }
+    }
+  }
+
+  remove(mesh) {
+    for (const bucket of [this.globalMeshes, ...this.cells.values()]) {
+      const index = bucket.indexOf(mesh);
+      if (index >= 0) bucket.splice(index, 1);
     }
   }
 

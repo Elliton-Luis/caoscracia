@@ -1,7 +1,8 @@
 // Liga os eventos de grupo ao jogo e à rede, no modelo de team_controller.js. Só o host decide.
 
 import { MSG } from './network/protocol.js';
-import { meteorHits, placeMeteor, potatoHits } from './party_blasts.js';
+import { METEOR_RADIUS, meteorHits, placeMeteor, POTATO_BLAST_RADIUS, potatoHits } from './party_blasts.js';
+import { blastItems } from './placed_items_damage.js';
 import { readPartyMessage } from './party_messages.js';
 import { PartyRules } from './party_rules.js';
 import { PartyView } from './party_view.js';
@@ -12,6 +13,8 @@ const HOLDER_SPEED = 1.2;
 const WARP_COLOR = 0xc084fc;
 const POTATO_NAME = 'Batata Quente';
 const NO_EVENTS = Object.freeze({ light: null, chairsInMs: null, potato: null });
+
+const METEOR_ITEM_DAMAGE = 60;
 
 export class PartyController {
   constructor(game) {
@@ -125,6 +128,11 @@ export class PartyController {
     }
   }
 
+  // Sem atacante: a explosão do evento conta como do próprio dono do objeto.
+  _blastPlacedItems(center, radius) {
+    if (this.game.placed) blastItems(this.game.placed, center, radius, () => METEOR_ITEM_DAMAGE, null);
+  }
+
   _hurt({ playerId, amount, cause }) {
     const player = this.game.players.get(playerId);
     if (!player?.alive || player.spawnProtectionTimer > 0) return;
@@ -179,6 +187,7 @@ export class PartyController {
     for (const hit of meteorHits(this.game.players.values(), point, this.game.world.getColliders())) {
       this._hurt({ ...hit, cause: 'Meteoro' });
     }
+    this._blastPlacedItems(point, METEOR_RADIUS);
   }
 
   _explodePotato(holderId) {
@@ -188,5 +197,6 @@ export class PartyController {
     // Morte direta: ignora a Segunda Chance e o Presente de Despedida.
     this.game._hostKillPlayer(holder, holder, { weaponName: POTATO_NAME });
     for (const hit of hits) this._hurt({ ...hit, cause: POTATO_NAME });
+    this._blastPlacedItems({ x: holder.x, y: holder.y + 0.9, z: holder.z }, POTATO_BLAST_RADIUS);
   }
 }

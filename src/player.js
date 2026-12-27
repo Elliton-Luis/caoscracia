@@ -397,6 +397,7 @@ export class Player {
     this.glueRing = null;
     this.warpId = null;
     this.lastUtilityThrowAt = new Map();
+    this.nextPlacedAt = new Map();
     this.weaponSwitchReadyAt = 0;
     this.healthRegenTimer = 0;
     this.alive = true;
@@ -1103,6 +1104,7 @@ export class Player {
     this.gluedUntil = 0;
     this.guard = null;
     this.oddSkillReady.clear();
+    this.nextPlacedAt?.clear();
     this.oddStatus = {};
     this.gravityPull = null;
     this.guardUntil = 0;

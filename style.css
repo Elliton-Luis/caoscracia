@@ -509,6 +509,14 @@ h2 {
   color: #fbbf24;
 }
 
+.util-slot.ready.detonate {
+  border-color: #ef4444;
+}
+
+.util-slot.ready.detonate strong {
+  color: #fca5a5;
+}
+
 /* Mira Telescópica da Sniper */
 #sniper-scope {
   position: fixed;
