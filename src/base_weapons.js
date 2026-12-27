@@ -69,4 +69,12 @@ export const BASE_WEAPONS = [
     soundProfile: 'crossbow', silenced: true,
     handPose: { model: 'compound_bow', hip: [0.2, -0.17, -0.66], aim: [0.18, -0.115, -0.88] },
   },
+  {
+    // Sem dano próprio: cada efeito usa os números da arma ou utilitária sorteada (lottery_shot.js).
+    id: 'lottery_gun', slot: 65, name: 'Loteria', shortName: 'LOTERIA', summary: 'Cada tiro sai um efeito: bala, míssil, molotov, flash... · 4',
+    rpm: 70, damage: 0, pellets: 1, headshotMultiplier: 1, magSize: 4, reloadTime: 2,
+    maxRange: 120, automatic: false, spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.96, lottery: true,
+    tracerDuration: 0.08, tracerSpeed: 200, tracerColor: 0xf472b6, recoilKick: 0.06, cameraKick: 0.025,
+    soundProfile: 'rifle',
+  },
 ];

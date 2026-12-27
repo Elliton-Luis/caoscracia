@@ -902,6 +902,29 @@ export class AudioEngine {
   }
 
   // Dois bipes: sobem na bala mortal e descem na traiçoeira.
+  playConfetti(isLocal, point = null) {
+    if (!this.sfxEnabled) return;
+    if (!isLocal && point) {
+      this._withSpatial(point, 6, 60, () => this.playConfetti(true));
+      return;
+    }
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    [660, 880, 1320].forEach((frequency, index) => {
+      const start = ctx.currentTime + index * 0.08;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.15);
+    });
+  }
+
   playRouletteBullet(bullet) {
     if (!this.sfxEnabled) return;
     const ctx = this._ensureContext();

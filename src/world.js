@@ -47,6 +47,8 @@ const _zNeg = new THREE.Vector3(0, 0, -1);
 
 const BLACKOUT_LIGHT_SCALE = 0.35;
 
+const SPARK_GRAVITY = 14;
+
 export class World {
   constructor(scene, mapData) {
     this.scene = scene;
@@ -1014,7 +1016,7 @@ export class World {
     this.slashInstances.setMatrix(idx, _mat);
   }
 
-  addImpactSparks(point, normal = null, colorHex = 0xfde047, count = 3) {
+  addImpactSparks(point, normal = null, colorHex = 0xfde047, count = 3, shapeParticle = null) {
     if (!point) return;
     const scaledCount = Math.max(1, Math.round(count * (this.particleScale ?? 1)));
     const nx = normal ? normal.x : 0;
@@ -1029,6 +1031,7 @@ export class World {
       s.age = 0;
       s.duration = 0.14 + Math.random() * 0.12;
       s.fragmentScale = 0;
+      s.gravity = SPARK_GRAVITY;
       s.px = point.x + nx * 0.02;
       s.py = point.y + ny * 0.02;
       s.pz = point.z + nz * 0.02;
@@ -1036,6 +1039,7 @@ export class World {
       s.vx = (nx + (Math.random() - 0.5) * 1.4) * spd;
       s.vy = (ny + Math.random() * 0.9) * spd;
       s.vz = (nz + (Math.random() - 0.5) * 1.4) * spd;
+      if (shapeParticle) Object.assign(s, shapeParticle());
 
       this.sparkInstances.setColor(idx, _color.setHex(colorHex));
     }
@@ -1054,6 +1058,7 @@ export class World {
         px: point.x, py: point.y + 0.12, pz: point.z,
         vx: Math.cos(angle) * speed, vy: 3.8 + Math.random() * 5, vz: Math.sin(angle) * speed,
         fragmentScale: 1.8 + Math.random() * 3.8,
+        gravity: SPARK_GRAVITY,
       });
       this.sparkInstances.setColor(idx, _color.setHex(colors[i % colors.length]));
     }
@@ -2010,7 +2015,7 @@ export class World {
         s.active = false;
         this.sparkInstances.remove(i);
       } else {
-        s.vy -= 14 * dt;
+        s.vy -= (s.gravity ?? SPARK_GRAVITY) * dt;
         s.px += s.vx * dt;
         s.py += s.vy * dt;
         s.pz += s.vz * dt;

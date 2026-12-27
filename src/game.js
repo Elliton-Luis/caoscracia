@@ -20,6 +20,9 @@ import { areAllies } from './teams.js';
 import { applyNearMiss } from './near_miss.js';
 import { admitCharge, chargedWeapon, limitPelletsToRange } from './charge_shot.js';
 import { hitsRival, maxFireRateBoost } from './hit_streak.js';
+import { applyLotteryShot, hostFireIncomingLottery, requestLotteryShot, spawnOwnConfetti } from './lottery_effects.js';
+import { creditDamage, isLotteryProjectile } from './lottery_shot.js';
+import { grenadeLaunch } from './grenade_launch.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { admitStun, applyStun, cannotAttack, freezeInput, isStunned, sparkStunnedPlayers } from './stun.js';
 import {
@@ -2626,6 +2629,12 @@ export class Game {
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
     if (weaponCfg.melee || weaponCfg.isThrowingKnife || weaponCfg.windImpulse || weaponCfg.utilityImpact || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
 
+    // Loteria: o convidado só manda a mira; efeito e acertos quem decide é o host.
+    if (weaponCfg.lottery) {
+      if (this.isHost) hostFireIncomingLottery(this, shooter, msg);
+      return;
+    }
+
     const sinceLastShotMs = this._gameTimeMs - (this._hostLastShotTime.get(shooterId) ?? -Infinity);
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -2636,9 +2645,7 @@ export class Game {
     this._markChaosShooter(shooter);
     this._forgiveRecoil(shooter.id, weaponCfg);
 
-    const bounceLimit = getRicochetLimit(weaponCfg, this._chaosEffects);
-    const pellets = (Array.isArray(msg.pellets) ? msg.pellets.slice(0, weaponCfg.pellets) : [])
-      .map((p) => trimBouncePoints(p, bounceLimit));
+    const pellets = this._admitShotPellets(msg.pellets, weaponCfg);
     const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       if (weaponCfg.isFlamethrower) {
@@ -2670,12 +2677,24 @@ export class Game {
     }
   }
 
+  // Lista de acertos que veio de outra máquina: malformada vale como nenhum acerto.
+  _admitShotPellets(list, weaponCfg) {
+    const isHit = (p) => [p?.hitPoint?.x, p?.hitPoint?.y, p?.hitPoint?.z].every(Number.isFinite) &&
+      (!p.piercedPlayers || (Array.isArray(p.piercedPlayers) && p.piercedPlayers.every(Boolean)));
+    if (!Array.isArray(list)) return [];
+    const pellets = list.slice(0, weaponCfg.pellets);
+    if (!pellets.every(isHit)) return [];
+    const bounceLimit = getRicochetLimit(weaponCfg, this._chaosEffects);
+    return pellets.map((p) => trimBouncePoints(p, bounceLimit));
+  }
+
   _handleIncomingRocketSpawn(peerId, msg) {
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const shooter = this.players.get(shooterId);
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
+    if (isLotteryProjectile(msg.id)) return;
     if (!(weaponCfg.explosive || weaponCfg.isThrowingKnife) || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
@@ -2688,22 +2707,26 @@ export class Game {
     this._forgiveRecoil(shooter.id, weaponCfg);
     this.audio.playShoot(false, weaponCfg.soundProfile || 'rocket', msg.origin || shooter);
 
+    this._spawnWeaponRocket(shooter, weaponCfg, msg);
+
+    if (this.isHost) {
+      this.net.broadcastEvent({ ...msg, shooterId }, peerId);
+    }
+  }
+
+  _spawnWeaponRocket(shooter, weaponCfg, { id, origin, direction }) {
     this.world.spawnRocket({
-      id: msg.id,
-      shooterId,
+      id,
+      shooterId: shooter.id,
       ownerDeaths: shooter.deaths,
       weaponId: weaponCfg.id,
-      origin: msg.origin,
-      direction: msg.direction,
+      origin,
+      direction,
       speed: weaponCfg.projectileSpeed || 24,
       splashRadius: weaponCfg.splashRadius || 4.5,
       damage: weaponCfg.damage ?? 120,
       gravity: weaponCfg.projectileGravity || 0,
     });
-
-    if (this.isHost) {
-      this.net.broadcastEvent({ ...msg, shooterId }, peerId);
-    }
   }
 
   _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null, directGrenadeId = null) {
@@ -2794,7 +2817,7 @@ export class Game {
 
       // Impacto direto no jogador (também sofre queda por distância se disparado muito longe)
       if (directHitPlayerId && victim.id === directHitPlayerId) {
-        this._hostProcessHit(attackerId, victim.id, effectiveRocketDamage, false, true, rocket.weaponId);
+        this._hostProcessHit(attackerId, victim.id, effectiveRocketDamage, false, true, ...creditDamage(rocket.id, rocket.weaponId));
         continue;
       }
 
@@ -2808,7 +2831,7 @@ export class Game {
         const selfFactor = victim.id === attackerId ? 0.5 : 1;
         const dmg = Math.round(effectiveRocketDamage * falloff * selfFactor);
         if (dmg > 0) {
-          this._hostProcessHit(attackerId, victim.id, dmg, false, true, rocket.weaponId);
+          this._hostProcessHit(attackerId, victim.id, dmg, false, true, ...creditDamage(rocket.id, rocket.weaponId));
         }
       }
     }
@@ -3350,7 +3373,8 @@ export class Game {
     if (!this.isHost) {
       // Efeito que chega depois da morte do alvo não deixa marca nem faísca.
       if (this.players.get(msg.playerId)?.alive === false) return;
-      if (['arc', 'mark', 'spring', 'skill_cooldown'].includes(msg.kind)) this._applyWeaponEffect(msg);
+      if (msg.kind === 'lottery') applyLotteryShot(this, msg);
+      else if (['arc', 'mark', 'spring', 'skill_cooldown'].includes(msg.kind)) this._applyWeaponEffect(msg);
       else this._applyOddWeaponEffect(msg);
       return;
     }
@@ -4545,16 +4569,7 @@ export class Game {
     const eye = local.getEyePosition();
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
 
-    const origin = {
-      x: eye.x + _shotDir.x * 0.5,
-      y: eye.y + _shotDir.y * 0.5 - 0.1,
-      z: eye.z + _shotDir.z * 0.5,
-    };
-    const velocity = {
-      x: _shotDir.x * cfg.throwSpeed + local.vx * 0.35,
-      y: _shotDir.y * cfg.throwSpeed + 4.2,
-      z: _shotDir.z * cfg.throwSpeed + local.vz * 0.35,
-    };
+    const { origin, velocity } = grenadeLaunch(eye, _shotDir, cfg, local);
     const id = `gr-${local.id}-${++this._grenadeSeq}`;
 
     this.audio.playThrow();
@@ -4582,7 +4597,7 @@ export class Game {
     if (this._chaosEffects.forcedWeapon) return;
     const shooterId = this.isHost ? peerId : msg.shooterId;
     const cfg = GRENADES[msg.grenadeType];
-    if (!cfg) return;
+    if (!cfg || isLotteryProjectile(msg.id)) return;
     const isFiniteVector = (v) => [v?.x, v?.y, v?.z].every(Number.isFinite);
     if (!isFiniteVector(msg.origin) || !isFiniteVector(msg.velocity)) return;
     if (this.isHost && (!this.players.get(shooterId)?.alive || isStunned(this.players.get(shooterId), this._gameTimeMs))) return;
@@ -4768,7 +4783,7 @@ export class Game {
           z: (dz / len) * strength,
         });
         if (player.id !== grenade.shooterId && cfg.damage > 0) {
-          this._hostProcessHit(grenade.shooterId, player.id, cfg.damage, false, true, null, cfg.name);
+          this._hostProcessHit(grenade.shooterId, player.id, cfg.damage, false, true, ...creditDamage(grenade.id, null, cfg.name));
         }
       }
       const ev = {
@@ -4812,8 +4827,7 @@ export class Game {
             dmg,
             false,
             true,
-            isMgl ? 'grenade_launcher' : null,
-            isMgl ? 'Lança-Granadas MGL' : 'Granada'
+            ...(isMgl ? ['grenade_launcher', 'Lança-Granadas MGL'] : creditDamage(grenade.id, null, 'Granada'))
           );
         }
       }
@@ -4922,7 +4936,7 @@ export class Game {
         const selfFactor = victim.id === shooterId ? 0.5 : 1;
         const finalDmg = Math.round(dmg * selfFactor);
         if (finalDmg > 0) {
-          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, null, 'Bomba de Recursão');
+          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, ...creditDamage(id, null, 'Bomba de Recursão'));
         }
       }
       this._hostReactUtilities(reactions, shooterId);
@@ -4945,7 +4959,7 @@ export class Game {
       if (Math.abs(floor.y - point.y) > 0.8) continue;
       if (hasLineOfSight(point.x, point.y + 0.3, point.z, floor.x, floor.y + 0.3, floor.z, colliders)) flames.push(floor);
     }
-    this._firePatches.set(id, { point, remaining: duration, shooterId, flames, nextFlame: 0, nextDamage: 0.25 });
+    this._firePatches.set(id, { id, point, remaining: duration, shooterId, flames, nextFlame: 0, nextDamage: 0.25 });
   }
 
   _stepFirePatches(dt) {
@@ -4980,7 +4994,7 @@ export class Game {
         if (!player.alive || player.y < point.y - 0.8 || player.y > point.y + 1.7) continue;
         if (Math.hypot(player.x - point.x, player.z - point.z) > cfg.radius) continue;
         if (!hasLineOfSight(point.x, point.y + 0.35, point.z, player.x, player.y + 0.6, player.z, colliders)) continue;
-        this._hostProcessHit(shooterId, player.id, cfg.damage, false, true, cfg.id, cfg.name);
+        this._hostProcessHit(shooterId, player.id, cfg.damage, false, true, ...creditDamage(patch.id, cfg.id, cfg.name));
       }
     }
   }
@@ -5682,6 +5696,12 @@ export class Game {
       }
     }
 
+    if (cfg.lottery) {
+      spawnOwnConfetti(this);
+      requestLotteryShot(this, origin, _shotDir);
+      return;
+    }
+
     // Lança-Granadas MGL: lança granada física parabólica forte (quica e explode por pavio)
     if (cfg.isGrenadeLauncher) {
       const gCfg = GRENADES[cfg.grenadeType || 'mgl'];
@@ -5751,14 +5771,7 @@ export class Game {
       return;
     }
 
-    const targetMeshes = [];
-    if (this.world.hunter) targetMeshes.push(this.world.hunter.hitMesh);
-    this.world.company?.getHitMeshes(targetMeshes);
-    for (const p of this.players.values()) {
-      if (!p.isLocal && p.alive) {
-        p.getHitMeshes(targetMeshes);
-      }
-    }
+    const targetMeshes = this._listShotTargetMeshes(local.id);
     const rocketMeshes = this.world.getGrenadeHitMeshes(this.world.getRocketHitMeshes());
 
     const pellets = this.weapon.performHitscan(
@@ -5775,12 +5788,34 @@ export class Game {
       colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
     }));
 
+    this._drawShotImpacts(_tracerStart, pellets, cfg);
+
+    this.weapon.recordShot(hitsRival(pellets, local, this.players));
+    const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, pellets, cfg.charge ? this.weapon.releasedCharge : undefined);
+    this.net.broadcastEvent(shotMsg);
+
+    if (this.isHost) {
+      this._hostResolveShotDamage(local.id, cfg, pellets, origin);
+    }
+  }
+
+  _listShotTargetMeshes(shooterId) {
+    const meshes = [];
+    if (this.world.hunter) meshes.push(this.world.hunter.hitMesh);
+    this.world.company?.getHitMeshes(meshes);
+    for (const p of this.players.values()) {
+      if (p.id !== shooterId && p.alive) p.getHitMeshes(meshes);
+    }
+    return meshes;
+  }
+
+  _drawShotImpacts(from, pellets, cfg) {
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       if (cfg.isFlamethrower) {
-        this.world.addFlameStream(_tracerStart, p.hitPoint);
+        this.world.addFlameStream(from, p.hitPoint);
       } else {
-        this._drawWeaponTracer(_tracerStart, p, cfg);
+        this._drawWeaponTracer(from, p, cfg);
       }
       if (this._chaosEffects.explosiveShots && !cfg.isFlamethrower && p.hitPoint) {
         this.world.addExplosion(p.hitPoint, 2.2, 0xf97316);
@@ -5793,14 +5828,6 @@ export class Game {
       } else if (p.hitGrenadeId) {
         this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
       }
-    }
-
-    this.weapon.recordShot(hitsRival(pellets, local, this.players));
-    const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, pellets, cfg.charge ? this.weapon.releasedCharge : undefined);
-    this.net.broadcastEvent(shotMsg);
-
-    if (this.isHost) {
-      this._hostResolveShotDamage(local.id, cfg, pellets, origin);
     }
   }
 

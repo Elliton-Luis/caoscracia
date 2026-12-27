@@ -27,6 +27,7 @@ const copyFeedback = new WeakMap();
 const WATCH_DELAY_MS = 1500;
 
 const ROULETTE_NOTICE_MS = 1600;
+const LOTTERY_NOTICE_MS = 1000;
 
 export class UI {
   constructor() {
@@ -1427,12 +1428,22 @@ export class UI {
   }
 
   showRouletteNotice(bullet) {
+    this.el.rouletteNotice?.classList.remove('lottery');
+    this._showWeaponNotice(bullet === 'lethal' ? 'BALA MORTAL!' : 'BALA TRAIÇOEIRA!', ROULETTE_NOTICE_MS);
+  }
+
+  showLotteryNotice(effectName) {
+    this.el.rouletteNotice?.classList.add('lottery');
+    this._showWeaponNotice(`${effectName.toUpperCase()}!`, LOTTERY_NOTICE_MS);
+  }
+
+  _showWeaponNotice(text, durationMs) {
     const notice = this.el.rouletteNotice;
     if (!notice) return;
-    notice.textContent = bullet === 'lethal' ? 'BALA MORTAL!' : 'BALA TRAIÇOEIRA!';
+    notice.textContent = text;
     notice.classList.remove('hidden');
     clearTimeout(this._rouletteNoticeTimer);
-    this._rouletteNoticeTimer = setTimeout(() => notice.classList.add('hidden'), ROULETTE_NOTICE_MS);
+    this._rouletteNoticeTimer = setTimeout(() => notice.classList.add('hidden'), durationMs);
   }
 
   setBazookaSight(visible) {
