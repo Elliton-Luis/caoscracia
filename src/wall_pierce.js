@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PLAYER } from './config.js';
 import { hasLineOfSight } from './physics.js';
+import { bodyScaleOf } from './shrink.js';
 
 // Os quatro primeiros colisores são o muro externo (buildCollidersFromMap).
 const OUTER_WALL_COUNT = 4;
@@ -15,7 +16,7 @@ const AXES = [['x', 'minX', 'maxX'], ['y', 'minY', 'maxY'], ['z', 'minZ', 'maxZ'
 const raycaster = new THREE.Raycaster();
 
 export function computeEyePoint(player) {
-  return { x: player.x, y: player.y + (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT), z: player.z };
+  return { x: player.x, y: player.y + (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT) * bodyScaleOf(player), z: player.z };
 }
 
 // Trecho do segmento (0 a 1) que passa por dentro do bloco, com o eixo da face de entrada e de saída.
@@ -105,8 +106,8 @@ export function pierceThinWall(game, { config, origin, pellet, targetMeshes }) {
 const measureDistance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 
 // O ponto do convidado só vale perto da vítima e sem parede até o peito dela.
-function computeHitTarget(claimed, victim, colliders) {
-  const chest = { x: victim.x, y: victim.y + PLAYER.HEIGHT / 2, z: victim.z };
+export function computeHitTarget(claimed, victim, colliders) {
+  const chest = { x: victim.x, y: victim.y + (PLAYER.HEIGHT / 2) * bodyScaleOf(victim), z: victim.z };
   const isTrusted = measureDistance(claimed, chest) <= MAX_HIT_GAP &&
     hasLineOfSight(claimed.x, claimed.y, claimed.z, chest.x, chest.y, chest.z, colliders);
   return isTrusted ? claimed : chest;
@@ -124,7 +125,7 @@ function isClearLeg(from, to, colliders, startGap, endGap) {
 }
 
 // Tiro com quique: todo trecho precisa de vista livre. Parede só se atravessa em tiro reto.
-function isClearBouncePath(path, colliders) {
+export function isClearBouncePath(path, colliders) {
   return path.slice(1).every((point, i) => isClearLeg(path[i], point, colliders,
     i > 0 ? BOUNCE_CLEARANCE : 0, i < path.length - 2 ? BOUNCE_CLEARANCE : 0));
 }

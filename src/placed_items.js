@@ -1,10 +1,12 @@
 // Objetos fixos das utilitárias de colocar: estado em todas as máquinas, criados e removidos pelo host.
+import { PLAYER } from './config.js';
 import { MSG } from './network/protocol.js';
 import { distanceToBox, PLACED_TYPES, placedBox, snapYaw } from './placed_item_shapes.js';
 import { ejectFromWalls, launchFromTrampolines } from './placed_items_bodies.js';
 import { detonateC4, updateDetonatorHud } from './placed_items_detonator.js';
 import { isSpotFree, MINE_FUSE, stepMinesAndWalls, WALL_WAIT_SECONDS } from './placed_items_host.js';
 import { animatePlacedView, attachPlacedView, crackPlacedView, detachPlacedView } from './placed_items_view.js';
+import { bodyScaleOf } from './shrink.js';
 
 const GUEST_REST_SECONDS = 3;
 const GRENADE_RADIUS = 0.14;
@@ -145,7 +147,7 @@ export class PlacedItems {
     updateDetonatorHud(this);
   }
 
-  moveBody(body, radius, height) {
+  moveBody(body, radius = PLAYER.RADIUS * bodyScaleOf(body), height = PLAYER.HEIGHT * bodyScaleOf(body)) {
     if (!this.items.size || body.alive === false) return;
     const { world, mapData } = this.game;
     const walls = [...this.items.values()].filter((item) => PLACED_TYPES[item.itemType].solid);

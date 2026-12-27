@@ -29,6 +29,7 @@ export const RELOAD_PROFILES = {
   lottery_gun: ['confetti', 0xa855f7],
   saw_launcher: ['magazine', 0x94a3b8], harpoon: ['bolt', 0xcbd5e1],
   grapple_gun: ['bolt', 0xd6c08a], gauss: ['battery', 0x22d3ee],
+  shrink_pistol: ['battery', 0xa3e635],
 };
 
 const clamp = (v) => Math.max(0, Math.min(1, v));

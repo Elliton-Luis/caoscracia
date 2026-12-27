@@ -16,6 +16,7 @@ import { clearBodyGroundFinder, setBodyGroundFinder } from './body_ground.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
 import { addSawDisc, isDiscAbandoned, listNewDiscCuts } from './saw_disc.js';
+import { bodyScaleOf } from './shrink.js';
 import { findTouchedUtility, listArmedUtilities, UTILITY_HIT_RADIUS } from './grenade_shots.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
@@ -1548,8 +1549,10 @@ export class World {
       if (detonation) toDetonate.push(detonation);
     }
 
-    for (const [disc, playerId] of cuts) onCut?.(disc, playerId);
+    // Um corte pode remover o disco (Escudo): o que viria depois dele não acontece.
+    for (const [disc, playerId] of cuts) if (this.rockets.has(disc.id)) onCut?.(disc, playerId);
     for (const item of toDetonate) {
+      if (item.rocket.disc && !this.rockets.has(item.rocket.id)) continue;
       if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId, item.directHitGrenadeId);
     }
   }
@@ -1677,8 +1680,9 @@ export class World {
       if (!p.alive) continue;
       if (p.id === r.shooterId && (r.knife || r.age < 0.14)) continue;
       const horizDist = Math.hypot(r.x - p.x, r.z - p.z);
-      const hitHeight = r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9;
-      if (horizDist <= 0.55 && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
+      const scale = bodyScaleOf(p);
+      const hitHeight = (r.isPellet && p.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.15 : 1.9) * scale;
+      if (horizDist <= 0.55 * scale && r.y >= p.y - 0.1 && r.y <= p.y + hitHeight) {
         hitPlayerId = p.id;
         break;
       }
@@ -2013,7 +2017,8 @@ export class World {
           if (!p.alive || p.id === g.shooterId || g.impactHitIds.has(p.id)) continue;
           const dx = g.x - p.x;
           const dz = g.z - p.z;
-          if (dx * dx + dz * dz <= hitRSq && g.y >= p.y - 0.1 && g.y <= p.y + PLAYER.HEIGHT + 0.15) {
+          const scale = bodyScaleOf(p);
+          if (dx * dx + dz * dz <= hitRSq * scale * scale && g.y >= p.y - 0.1 && g.y <= p.y + PLAYER.HEIGHT * scale + 0.15) {
             g.impactHitIds.add(p.id);
             g.vx *= -0.35;
             g.vz *= -0.35;

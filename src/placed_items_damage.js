@@ -119,7 +119,8 @@ export function hitItemsWithRocket(placed, rocket, weaponCfg, point, attackerId)
 export function strikeItems(placed, attacker, cfg, isSkill, direction) {
   const skill = isSkill ? cfg.skill : null;
   const damage = isSkill ? skill?.damage : cfg.damage;
-  if (!placed.items.size || !(damage > 0) || ![direction?.x, direction?.y, direction?.z].every(Number.isFinite)) return;
+  // O arremesso e a investida não são golpes à distância: quem acerta é o voo ou o corpo.
+  if (skill?.hostAims || !placed.items.size || !(damage > 0) || ![direction?.x, direction?.y, direction?.z].every(Number.isFinite)) return;
   if (!isStrikeReady(placed, attacker, cfg, skill)) return;
   const isAround = skill && ['ground_slam', 'reap_spin', 'golden_burst'].includes(skill.type);
   const reach = (skill ? skill.radius || skill.range || cfg.range : cfg.range) + 0.35;
@@ -134,6 +135,17 @@ export function strikeItems(placed, attacker, cfg, isSkill, direction) {
       (distance || 1);
     if (!isAround && distance > 0.01 && dot < minDot) continue;
     hurtItem(placed, item, damage, attacker.id);
+  }
+}
+
+// Arma arremessada: fere cada objeto que encosta e vê, uma vez por arremesso.
+export function hitItemsWithThrown(placed, from, point, reach, damage, attackerId, alreadyHit) {
+  for (const item of [...placed.items.values()]) {
+    if (!placed.items.has(item.id) || alreadyHit.has(item.id)) continue;
+    const box = placedBox(item);
+    if (distanceToBox(point, box) > reach || !canSee(placed, from, item, closestPointOnBox(from, box))) continue;
+    alreadyHit.add(item.id);
+    hurtItem(placed, item, damage, attackerId);
   }
 }
 

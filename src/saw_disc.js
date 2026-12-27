@@ -1,9 +1,9 @@
 // Disco do Lança-Serras: atravessa jogadores e quica. Cada alvo leva um corte entre dois quiques.
 import * as THREE from 'three';
 import { PLAYER } from './config.js';
+import { bodyScaleOf } from './shrink.js';
 
 const DISC_RADIUS = 0.24;
-const CUT_RADIUS = PLAYER.RADIUS + DISC_RADIUS;
 const TEETH = 8;
 const DISC_TILT = 0.45;
 
@@ -39,8 +39,9 @@ export function listNewDiscCuts(disc, players) {
   const cut = [];
   for (const player of players.values()) {
     if (!player.alive || player.id === disc.shooterId || disc.cutIds.has(player.id)) continue;
-    const height = player.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.2 : PLAYER.HEIGHT + 0.1;
-    if (Math.hypot(disc.x - player.x, disc.z - player.z) > CUT_RADIUS) continue;
+    const scale = bodyScaleOf(player);
+    const height = (player.crouching ? PLAYER.CROUCH_EYE_HEIGHT + 0.2 : PLAYER.HEIGHT + 0.1) * scale;
+    if (Math.hypot(disc.x - player.x, disc.z - player.z) > PLAYER.RADIUS * scale + DISC_RADIUS) continue;
     if (disc.y < player.y - 0.1 || disc.y > player.y + height) continue;
     disc.cutIds.add(player.id);
     cut.push(player.id);

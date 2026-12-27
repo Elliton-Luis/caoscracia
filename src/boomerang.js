@@ -1,0 +1,143 @@
+// Arremesso do Bumerangue: todas as telas desenham o voo; só o host decide quem ele acertou.
+import * as THREE from 'three';
+import { PLAYER, WEAPONS } from './config.js';
+import { hasLineOfSight } from './physics.js';
+import { hitItemsWithThrown } from './placed_items_damage.js';
+import { absorbsShot } from './riot_shield.js';
+import { bodyScaleOf } from './shrink.js';
+import { createExtrudedWeaponGeometry } from './textures.js';
+import { computeEyePoint } from './wall_pierce.js';
+
+const FLIGHT_SPEED = 24;
+const MAX_FLIGHT_SECONDS = 3;
+const HIT_REACH = 0.45;
+const CATCH_REACH = 0.6;
+const CHEST_HEIGHT = 0.95;
+const SPIN_SPEED = 22;
+// Inclinado para quem arremessa ver a forma, e não só o perfil.
+const FLIGHT_TILT = 0.45;
+
+let material = null;
+
+const flightsOf = (game) => (game._boomerangs ??= new Map());
+
+export const isBoomerangAway = (game, ownerId, weaponId) => game._boomerangs?.get(ownerId)?.weaponId === weaponId;
+
+function buildMesh(weaponId, yaw) {
+  material ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  const blade = new THREE.Mesh(createExtrudedWeaponGeometry(weaponId), material);
+  blade.rotation.z = Math.PI / 2;
+  blade.scale.setScalar(1.6);
+  const spinner = new THREE.Group();
+  spinner.add(blade);
+  const tilt = new THREE.Group();
+  tilt.rotation.x = FLIGHT_TILT;
+  tilt.add(spinner);
+  const holder = new THREE.Group();
+  holder.rotation.y = yaw;
+  holder.add(tilt);
+  return { holder, spinner };
+}
+
+export function throwBoomerang(game, owner, cfg, direction) {
+  const flights = flightsOf(game);
+  const length = Math.hypot(direction?.x, direction?.y, direction?.z);
+  if (flights.has(owner.id) || !(length > 0) || !Number.isFinite(length)) return;
+  const { holder: mesh, spinner } = buildMesh(cfg.id, owner.yaw);
+  const position = computeEyePoint(owner);
+  mesh.position?.set(position.x, position.y, position.z);
+  game.scene?.add(mesh);
+  flights.set(owner.id, {
+    weaponId: cfg.id, deaths: owner.deaths, mesh, spinner, position, age: 0, traveled: 0, returning: false, armed: false,
+    direction: { x: direction.x / length, y: direction.y / length, z: direction.z / length },
+    hits: [new Set(), new Set()], hitItems: new Set(),
+  });
+}
+
+export function armBoomerang(game, ownerId) {
+  const flight = game._boomerangs?.get(ownerId);
+  if (flight) flight.armed = true;
+}
+
+function removeFlight(game, ownerId) {
+  game._boomerangs.get(ownerId)?.mesh.removeFromParent?.();
+  game._boomerangs.delete(ownerId);
+}
+
+export function clearBoomerangs(game) {
+  for (const ownerId of [...(game._boomerangs?.keys() ?? [])]) removeFlight(game, ownerId);
+}
+
+// Devolve verdadeiro quando o bumerangue chega à mão.
+function advance(game, flight, owner, dt) {
+  const { position, direction } = flight;
+  const step = FLIGHT_SPEED * dt;
+  if (!flight.returning) {
+    const next = {
+      x: position.x + direction.x * step, y: position.y + direction.y * step, z: position.z + direction.z * step,
+    };
+    flight.traveled += step;
+    const clear = hasLineOfSight(position.x, position.y, position.z, next.x, next.y, next.z, game.world.getColliders());
+    if (clear) Object.assign(position, next);
+    if (!clear || flight.traveled >= WEAPONS[flight.weaponId].skill.range) flight.returning = true;
+    return false;
+  }
+  const gap = {
+    x: owner.x - position.x, y: owner.y + CHEST_HEIGHT * bodyScaleOf(owner) - position.y, z: owner.z - position.z,
+  };
+  const distance = Math.hypot(gap.x, gap.y, gap.z);
+  if (distance <= step + CATCH_REACH) return true;
+  for (const axis of ['x', 'y', 'z']) direction[axis] = gap[axis] / distance;
+  for (const axis of ['x', 'y', 'z']) position[axis] += direction[axis] * step;
+  return false;
+}
+
+function hitRivals(game, ownerId, flight, from) {
+  const hits = flight.hits[flight.returning ? 1 : 0];
+  const { position, direction } = flight;
+  const { damage } = WEAPONS[flight.weaponId].skill;
+  if (game.placed) hitItemsWithThrown(game.placed, from, position, HIT_REACH, damage, ownerId, flight.hitItems);
+  for (const victim of game.players.values()) {
+    if (victim.id === ownerId || !victim.alive || hits.has(victim.id)) continue;
+    const scale = bodyScaleOf(victim);
+    if (Math.hypot(position.x - victim.x, position.z - victim.z) > PLAYER.RADIUS * scale + HIT_REACH) continue;
+    if (position.y < victim.y - 0.2 || position.y > victim.y + 2 * scale) continue;
+    if (!hasLineOfSight(from.x, from.y, from.z, victim.x, victim.y + CHEST_HEIGHT * scale, victim.z,
+      game.world.getColliders())) continue;
+    hits.add(victim.id);
+    const source = { x: victim.x - direction.x, z: victim.z - direction.z };
+    if (absorbsShot(game, ownerId, victim, damage, source)) continue;
+    game._hostProcessHit(ownerId, victim.id, damage, false, false, flight.weaponId);
+  }
+}
+
+// A arma some da mão enquanto está no ar.
+function showHeldBoomerangs(game) {
+  for (const player of game.players.values()) {
+    if (WEAPONS[player.weaponId]?.skill?.type !== 'boomerang') continue;
+    const held = !isBoomerangAway(game, player.id, player.weaponId);
+    for (const mesh of [player.viewmodelWeapon, player.remoteWeaponMesh]) {
+      if (mesh) mesh.visible = held;
+    }
+  }
+}
+
+export function stepBoomerangs(game, dt) {
+  for (const [ownerId, flight] of game._boomerangs ?? []) {
+    const owner = game.players.get(ownerId);
+    flight.age += dt;
+    if (!owner?.alive || owner.deaths !== flight.deaths || flight.age > MAX_FLIGHT_SECONDS) {
+      removeFlight(game, ownerId);
+      continue;
+    }
+    const from = { ...flight.position };
+    if (advance(game, flight, owner, dt)) {
+      removeFlight(game, ownerId);
+      continue;
+    }
+    flight.mesh.position?.set(flight.position.x, flight.position.y, flight.position.z);
+    flight.spinner.rotation.y += SPIN_SPEED * dt;
+    if (game.isHost && flight.armed) hitRivals(game, ownerId, flight, from);
+  }
+  showHeldBoomerangs(game);
+}

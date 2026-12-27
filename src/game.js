@@ -29,6 +29,12 @@ import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeI
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { ChargeHum } from './charge_hum.js';
+import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
+import {
+  absorbsShot, applyShieldHit, armShieldCharge, canStopShot, clearShieldCharges, damageShield, shotSource,
+  startShieldCharge, stepRiotShield,
+} from './riot_shield.js';
+import { applyShrink, bodyPhysics, bodyScaleOf, shrinkSnapshot, shrunkDamage, stepShrink } from './shrink.js';
 import { admitHarpoonShot, releasePulls, startHarpoonPull, startHookPull, stepPulls } from './harpoon.js';
 import { Ropes } from './rope_view.js';
 import { admitPiercingShot, pierceThinWall } from './wall_pierce.js';
@@ -711,6 +717,8 @@ export class Game {
     const nextMap = withFlag ? addFlagTower(baseMap) : baseMap;
     this.ropes.clear();
     releasePulls(this.players);
+    clearBoomerangs(this);
+    clearShieldCharges(this);
     if (this.world) {
       this.placed.clear();
       this.world.dispose();
@@ -736,6 +744,8 @@ export class Game {
     this._setSceneVisible(false);
     this.placed.clear();
     this.ropes.clear();
+    clearBoomerangs(this);
+    clearShieldCharges(this);
     this.world?.dispose?.();
     this.world = null;
     this.mapData = MAPS[MATCH.DEFAULT_MAP];
@@ -1390,6 +1400,8 @@ export class Game {
 
     this.placed.clear();
     this._loadMap(mapId);
+    clearBoomerangs(this);
+    clearShieldCharges(this);
     this._resetFlagRound();
     this.objective.start();
     this.coup.start();
@@ -2231,6 +2243,7 @@ export class Game {
           alive: p.alive,
           warpId: p.warpId,
           ...p.getStateSnapshot(),
+          ...shrinkSnapshot(this, p),
         }));
 
         this.net.sendEvent(peerId, {
@@ -2435,6 +2448,7 @@ export class Game {
           remote.pitch = pData.pitch;
           remote.umbrellaOpen = remote.alive && remote.weaponId === 'spring_umbrella' && Boolean(pData.umbrellaOpen);
           remote.warpId = pData.warpId ?? null;
+          if (pData.shrinkMs) applyShrink(this, remote, pData.shrinkMs);
           remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
@@ -2854,6 +2868,9 @@ export class Game {
     if (weaponCfg?.isThrowingKnife) {
       if (directHitPlayerId) {
         const dmg = Math.max(1, Math.round(rocket.damage * distFalloff));
+        const victim = this.players.get(directHitPlayerId);
+        const source = victim && { x: victim.x - rocket.dx, z: victim.z - rocket.dz };
+        if (absorbsShot(this, rocket.shooterId, victim, dmg, source)) return;
         this._hostProcessHit(rocket.shooterId, directHitPlayerId, dmg, false, false, rocket.weaponId);
       }
       return;
@@ -2869,6 +2886,8 @@ export class Game {
         const damage = isHead
           ? Math.max(1, Math.round(computeWeaponDamage(weaponCfg, true, travelDist) * bounceDamageMult))
           : Math.max(1, Math.round(rocket.damage * distFalloff * bounceDamageMult));
+        const source = { x: victim.x - rocket.dx, z: victim.z - rocket.dz };
+        if (absorbsShot(this, attackerId, victim, damage, source)) return;
         this._hostProcessHit(attackerId, victim.id, damage, isHead, false, rocket.weaponId);
       }
       return;
@@ -3181,7 +3200,7 @@ export class Game {
     this._hostProcessHit(shooterId, shooterId, cfg.roulette.selfDamage, false, true, cfg.id, TREACHEROUS_BULLET_NAME);
   }
 
-  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet }) {
+  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth }) {
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
     if (removed) {
       for (const { id, group, point } of removed) {
@@ -3199,6 +3218,14 @@ export class Game {
     }
     const p = this.players.get(targetId);
     if (!p?.alive) return;
+    if (kind === 'shield') {
+      applyShieldHit(this, p, { shieldHealth, durationMs, weaponId });
+      return;
+    }
+    if (kind === 'shrink') {
+      applyShrink(this, p, durationMs);
+      return;
+    }
     if (kind === 'stun') {
       applyStun(p, this._gameTimeMs, durationMs);
       if (p === this.localPlayer) this.weapon.cancelQueuedShot();
@@ -3305,6 +3332,16 @@ export class Game {
 
     const damageByVictim = new Map();
     const headByVictim = new Map();
+    // O Escudo decide chumbo a chumbo, mas recebe o dano do disparo de uma vez.
+    const shieldedDamage = new Map();
+    const stoppedByShield = (pellet, victimId, damage) => {
+      const victim = this.players.get(victimId);
+      if (!victim || weaponCfg.isFlamethrower) return false;
+      if (!canStopShot(this, shooterId, victim, shotSource(this, shooterId, pellet, victim))) return false;
+      const blocked = bullet === 'lethal' ? lethalDamage(victim) : damage;
+      shieldedDamage.set(victim, (shieldedDamage.get(victim) || 0) + blocked);
+      return true;
+    };
     for (const p of pellets) {
       // Sniper atravessa jogadores em linha (penetração)
       // Fora das armas que varam, a lista veio forjada: só vale hitPlayerId.
@@ -3315,6 +3352,7 @@ export class Game {
           if (!pp.playerId || pp.playerId === shooterId) continue;
           const dmg = computeWeaponDamage(weaponCfg, Boolean(pp.isHead), pp.distance || 0, pp.hitZone, i, firstZone);
           if (practiceHits) practiceHits.set(pp.playerId, { distance: pp.distance, bounces: 0 });
+          if (stoppedByShield(p, pp.playerId, dmg)) continue;
           damageByVictim.set(pp.playerId, (damageByVictim.get(pp.playerId) || 0) + dmg);
           if (pp.isHead) headByVictim.set(pp.playerId, true);
         }
@@ -3326,10 +3364,12 @@ export class Game {
           practiceHits.set(p.hitPlayerId, { distance: p.distance, bounces: p.bouncePoints?.length ?? 0 });
         }
         const dmg = computeWeaponDamage(weaponCfg, Boolean(p.isHead), p.distance || 0, p.hitZone, 0, null);
+        if (stoppedByShield(p, p.hitPlayerId, dmg)) continue;
         damageByVictim.set(p.hitPlayerId, (damageByVictim.get(p.hitPlayerId) || 0) + dmg);
         if (p.isHead) headByVictim.set(p.hitPlayerId, true);
       }
     }
+    for (const [victim, damage] of shieldedDamage) damageShield(this, victim, damage);
     for (const [victimId, totalDamage] of damageByVictim.entries()) {
       if (victimId === CRYSTAL_BOSS_ID || victimId === GHOST_ID) {
         const shooter = this.players.get(shooterId);
@@ -3384,6 +3424,9 @@ export class Game {
           if (admitStun(victim, this._gameTimeMs, durationMs)) {
             this._emitOddWeaponEffect({ kind: 'stun', targetId: victimId, weaponId: weaponCfg.id, durationMs });
           }
+        } else if (weaponCfg.hitEffect === 'shrink') {
+          const durationMs = weaponCfg.shrinkDuration * 1000;
+          this._emitOddWeaponEffect({ kind: 'shrink', targetId: victimId, weaponId: weaponCfg.id, durationMs });
         } else if (weaponCfg.hitEffect === 'levitate') {
           this._emitOddWeaponEffect({
             kind: 'levitate',
@@ -3442,7 +3485,9 @@ export class Game {
       if (!target) break;
       const to = this._weaponEffectCenter(target);
       this._hostWeaponEffect({ kind: 'arc', from, to });
-      this._hostProcessHit(shooterId, target.id, damage, false, false, cfg.id);
+      if (!absorbsShot(this, shooterId, target, damage, from)) {
+        this._hostProcessHit(shooterId, target.id, damage, false, false, cfg.id);
+      }
       used.add(target.id);
       from = to;
     }
@@ -3530,6 +3575,7 @@ export class Game {
     }
     const fixedDamage = weaponNameOverride === 'Boleto de Sangue' || weaponNameOverride === TREACHEROUS_BULLET_NAME;
     if (!fixedDamage) damage = modifyChaosDamage(damage, this._chaosEffects, attacker, victim);
+    if (!fixedDamage) damage = shrunkDamage(damage, attacker, victim, WEAPONS[weaponId]);
     if (attackerId !== victimId && victim.guard?.until > this._gameTimeMs) damage *= victim.guard.damageMult;
     if (weaponId !== 'mark_pistol' && victim.weaponMark?.attackerId === attackerId && victim.weaponMark.until > this._gameTimeMs) {
       damage += WEAPONS.mark_pistol.mark.bonusDamage;
@@ -3822,6 +3868,7 @@ export class Game {
     victim.cloakReadyAt = 0;
     victim.abilityReadyAt?.clear?.();
     victim.oddSkillReady?.clear?.();
+    delete victim.oddStatus?.shrink;
     victim.setAlive(false);
     victim.respawnTimer = msg.respawnTime ?? PLAYER.RESPAWN_TIME;
     this.party.showDeath(msg, victim);
@@ -4206,6 +4253,9 @@ export class Game {
     this.world.stepHurricane(dt);
     stepPulls(this);
     this.ropes.update(dt);
+    stepShrink(this);
+    stepRiotShield(this);
+    stepBoomerangs(this, dt);
     // Na luz vermelha da Batatinha o jogador precisa conseguir parar: sem gelo, vento ou puxão.
     const redLight = this.party?.state?.light?.phase === 'red';
     const lovePull = this._chaosEffects.loveMagnet && !redLight;
@@ -4283,7 +4333,8 @@ export class Game {
         }
       }
       local.crouching = Boolean(moveInput.crouch);
-      const targetEye = local.crouching ? this._chaosPhysics.CROUCH_EYE_HEIGHT : this._chaosPhysics.EYE_HEIGHT;
+      const physics = bodyPhysics(this._chaosPhysics, local);
+      const targetEye = local.crouching ? physics.CROUCH_EYE_HEIGHT : physics.EYE_HEIGHT;
       local.currentEyeHeight += (targetEye - local.currentEyeHeight) * Math.min(1, dt * 14);
       this.placed.moveBody(local);
       stepPlayerPhysics(
@@ -4291,7 +4342,7 @@ export class Game {
         moveInput,
         this.world.getColliders(),
         dt,
-        this._chaosPhysics,
+        physics,
         this.world.getRamps(),
         (local.oddStatus.slip > this._gameTimeMs || local.oddStatus.float > this._gameTimeMs || local.oddStatus.levitate > this._gameTimeMs)
           ? {
@@ -4490,7 +4541,8 @@ export class Game {
             if (lovePull && player.practiceBot) {
               Object.assign(input, getLovePull(player, this.players.values(), this.world.getColliders()));
             }
-            stepPlayerPhysics(player, input, this.world.getColliders(), dt, this._chaosPhysics, this.world.getRamps(), opts);
+            stepPlayerPhysics(player, input, this.world.getColliders(), dt, bodyPhysics(this._chaosPhysics, player),
+              this.world.getRamps(), opts);
           }
         }
         if (player.alive) {
@@ -4576,7 +4628,15 @@ export class Game {
     }, (rocket, point, placedId) => {
       if (this.isHost) bounceRocketOnItem(this.placed, rocket, WEAPONS[rocket.weaponId], point, placedId);
     }, (disc, playerId) => {
-      if (this.isHost) this._hostProcessHit(disc.shooterId, playerId, disc.damage, false, false, disc.weaponId);
+      const victim = this.players.get(playerId);
+      const source = victim && { x: victim.x - disc.dx, z: victim.z - disc.dz };
+      if (!this.isHost) return;
+      // O Escudo para o disco: ele não passa para quem está atrás.
+      if (absorbsShot(this, disc.shooterId, victim, disc.damage, source)) {
+        this._hostDetonateRocket(disc, { x: disc.x, y: disc.y, z: disc.z });
+        return;
+      }
+      this._hostProcessHit(disc.shooterId, playerId, disc.damage, false, false, disc.weaponId);
     });
 
     // Atualiza invisibilidade da Camuflagem Óptica (expira em 10s ou imediatamente ao trocar de arma)
@@ -4604,7 +4664,10 @@ export class Game {
       this.players,
       (grenade, victim) => {
         this.world.addImpactSparks({ x: grenade.x, y: grenade.y, z: grenade.z }, null, 0xf97316, 8);
-        if (this.isHost && grenade.directImpactDamage > 0) {
+        // A granada já voltou do corpo: a velocidade dela aponta para de onde veio.
+        const source = { x: victim.x + grenade.vx, z: victim.z + grenade.vz };
+        if (this.isHost && grenade.directImpactDamage > 0 &&
+            !absorbsShot(this, grenade.shooterId, victim, grenade.directImpactDamage, source)) {
           this._hostProcessHit(grenade.shooterId, victim.id, grenade.directImpactDamage, false, false, grenade.weaponId);
         }
       }
@@ -5301,6 +5364,7 @@ export class Game {
     const cfg = this.weapon.config;
     const skill = cfg.skill;
     if (!local || !cfg?.melee || this.coup.blocksActions) return;
+    if (!isSkill && isBoomerangAway(this, local.id, cfg.id)) return;
     this.coup.playerFired(local.id);
 
     // Atacar encerra proteção de respawn
@@ -5327,6 +5391,18 @@ export class Game {
     this.camera.updateMatrixWorld();
     const origin = local.getEyePosition();
     _shotDir.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+
+    // Habilidades em que o host procura o alvo sozinho: o golpe sai sem lista de acertos.
+    if (isSkill && skill.hostAims) {
+      if (skill.type === 'shield_charge') startShieldCharge(this, cfg);
+      this._spawnMeleeSkillVfx(local, cfg, origin, _shotDir);
+      this.net.broadcastEvent({
+        type: MSG.MELEE_ATTACK, attackerId: local.id, weaponId: cfg.id, isSkill,
+        origin: { x: origin.x, y: origin.y, z: origin.z }, dir: { x: _shotDir.x, y: _shotDir.y, z: _shotDir.z }, hits: [],
+      });
+      if (this.isHost) this._hostResolveMelee(local.id, cfg, isSkill, []);
+      return;
+    }
 
     // Movimento de Dash / Investida da Skill (Faca, Katana, Lança)
     let grappleAnchored = false;
@@ -5388,7 +5464,8 @@ export class Game {
       if (target.isLocal || !target.alive) continue;
 
       const dx = target.x - local.x;
-      const dy = (target.y + 1.0) - (local.y + 1.0);
+      const scale = bodyScaleOf(target);
+      const dy = (target.y + 1.0 * scale) - (local.y + 1.0);
       const dz = target.z - local.z;
       const dist = Math.hypot(dx, dy, dz);
       if (dist > maxRange + 0.35) continue;
@@ -5413,7 +5490,7 @@ export class Game {
 
       // Headshot corpo a corpo (qualquer arma branca na cabeça é Hitkill!)
       const aimYAtTarget = origin.y + _shotDir.y * dist;
-      const isHead = !isAoE && !(isSkill && skill.type === 'spring_launch') && Math.abs(aimYAtTarget - (target.y + 1.6)) < 0.36;
+      const isHead = !isAoE && !(isSkill && skill.type === 'spring_launch') && Math.abs(aimYAtTarget - (target.y + 1.6 * scale)) < 0.36 * scale;
 
       hits.push({
         victimId: target.id,
@@ -5520,7 +5597,9 @@ export class Game {
     const skill = cfg.skill;
     if (!skill) return;
 
-    if (skill.type === 'grapple') {
+    if (skill.type === 'boomerang') {
+      throwBoomerang(this, attacker, cfg, dir);
+    } else if (skill.type === 'grapple') {
       _tmpVecA.set(origin.x, origin.y, origin.z);
       _tmpVecB.set(dir.x, dir.y, dir.z);
       _meleeRay.set(_tmpVecA, _tmpVecB);
@@ -5537,7 +5616,7 @@ export class Game {
       this.world.addSmokePuff(this._weaponEffectCenter(attacker), {
         color: skill.color, startScale: 1.5, endScale: 2.15, duration: skill.duration, maxOpacity: 0.75, vy: 0,
       });
-    } else if (['guard', 'recover', 'mobility', 'umbrella', 'foam', 'parry'].includes(skill.type)) {
+    } else if (['guard', 'recover', 'mobility', 'umbrella', 'foam', 'parry', 'shield_charge'].includes(skill.type)) {
       this.world.addWindBurst({ x: attacker.x, y: attacker.y + 0.8, z: attacker.z }, 1.25, skill.color);
     } else if (skill.type === 'golden_burst') {
       spawnGoldenBurst(this.world, attacker, skill);
@@ -5614,7 +5693,7 @@ export class Game {
     if (this.isHost) {
       this.net.broadcastEvent({ ...msg, attackerId }, peerId);
       this._hostResolveMelee(attackerId, cfg, Boolean(msg.isSkill), msg.hits || []);
-      if (!cannotAttack(attacker, this._gameTimeMs)) strikeItems(this.placed, attacker, cfg, Boolean(msg.isSkill), msg.dir);
+      if (!cannotAttack(attacker, this._gameTimeMs) && !(!msg.isSkill && isBoomerangAway(this, attackerId, cfg.id))) strikeItems(this.placed, attacker, cfg, Boolean(msg.isSkill), msg.dir);
     }
   }
 
@@ -5624,6 +5703,7 @@ export class Game {
     if (!attacker || !attacker.alive || cannotAttack(attacker, this._gameTimeMs)) return;
     const skill = cfg.skill;
     if (isSkill && !skill) return;
+    if (!isSkill && isBoomerangAway(this, attackerId, cfg.id)) return;
     if (isSkill && skill.type === 'golden_burst') {
       resolveGoldenBurst(this, attacker, cfg);
       return;
@@ -5668,6 +5748,11 @@ export class Game {
     if (isSkill && cfg.category) {
       if (this._gameTimeMs < (attacker.oddSkillReady.get(cfg.id) ?? 0)) return;
       attacker.oddSkillReady.set(cfg.id, this._gameTimeMs + skill.cooldown * 1000);
+      if (skill.hostAims) {
+        if (skill.type === 'boomerang') armBoomerang(this, attacker.id);
+        else armShieldCharge(this, attacker, cfg);
+        return;
+      }
       if (skill.guardDuration) attacker.guard = { until: this._gameTimeMs + skill.guardDuration * 1000, damageMult: skill.guardDamageMult };
       if (skill.healAmount) this._hostHeal(attacker, skill.healAmount);
       if (skill.type === 'parry') attacker.oddStatus.parry = this._gameTimeMs + 800;
@@ -6057,8 +6142,8 @@ export class Game {
           if (p.nameTag) p.nameTag.visible = false;
           if (p.spotMarker) p.spotMarker.visible = false;
         } else {
-          const headY = p.y + (p.crouching ? 1.08 : 1.56);
-          const chestY = p.y + (p.crouching ? 0.72 : 1.05);
+          const headY = p.y + (p.crouching ? 1.08 : 1.56) * bodyScaleOf(p);
+          const chestY = p.y + (p.crouching ? 0.72 : 1.05) * bodyScaleOf(p);
           const inSight =
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, headY, p.z, colliders) ||
             hasLineOfSight(camPos.x, camPos.y, camPos.z, p.x, chestY, p.z, colliders);

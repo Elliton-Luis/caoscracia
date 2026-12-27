@@ -1,5 +1,6 @@
 import { PLAYER } from './config.js';
 import { hasLineOfSight } from './physics.js';
+import { bodyScaleOf } from './shrink.js';
 import { areAllies } from './teams.js';
 
 const BODY_LINE_BOTTOM = 0.3;
@@ -10,8 +11,9 @@ const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
 // Pontos mais próximos entre o segmento do tiro e a linha vertical do corpo.
 function findClosestPoints(origin, shot, player) {
-  const bottomY = player.y + BODY_LINE_BOTTOM;
-  const height = BODY_LINE_TOP - BODY_LINE_BOTTOM;
+  const scale = bodyScaleOf(player);
+  const bottomY = player.y + BODY_LINE_BOTTOM * scale;
+  const height = (BODY_LINE_TOP - BODY_LINE_BOTTOM) * scale;
   const toOrigin = { x: origin.x - player.x, y: origin.y - bottomY, z: origin.z - player.z };
   const shotLengthSq = shot.x * shot.x + shot.y * shot.y + shot.z * shot.z;
   const shotDotOrigin = shot.x * toOrigin.x + shot.y * toOrigin.y + shot.z * toOrigin.z;
@@ -29,7 +31,7 @@ function findClosestPoints(origin, shot, player) {
     origin.y + shot.y * along - bodyPoint.y,
     origin.z + shot.z * along - bodyPoint.z,
   );
-  return { along, bodyPoint, distanceToBody: gap - PLAYER.RADIUS };
+  return { along, bodyPoint, distanceToBody: gap - PLAYER.RADIUS * scale };
 }
 
 export function applyNearMiss(pellet, { origin, shooter, players, colliders, nearMissRadius }) {
@@ -45,7 +47,7 @@ export function applyNearMiss(pellet, { origin, shooter, players, colliders, nea
     // along 0 é o rival atrás da origem.
     if (closest.along <= 0 || closest.distanceToBody > nearMissRadius) continue;
     if (nearest && closest.along >= nearest.along) continue;
-    if (!hasLineOfSight(origin.x, origin.y, origin.z, player.x, player.y + BODY_CENTER_HEIGHT, player.z, colliders)) continue;
+    if (!hasLineOfSight(origin.x, origin.y, origin.z, player.x, player.y + BODY_CENTER_HEIGHT * bodyScaleOf(player), player.z, colliders)) continue;
     nearest = { ...closest, playerId: player.id };
   }
   if (!nearest) return pellet;

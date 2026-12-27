@@ -96,6 +96,9 @@ export class UI {
       weaponChargeFill: document.getElementById('weapon-charge-fill'),
       hitStreak: document.getElementById('hit-streak'),
       stunOverlay: document.getElementById('stun-overlay'),
+      shieldStatus: document.getElementById('shield-status'),
+      shieldStatusText: document.getElementById('shield-status-text'),
+      shieldStatusFill: document.getElementById('shield-status-fill'),
       rouletteNotice: document.getElementById('roulette-notice'),
       weaponSprite: document.getElementById('weapon-sprite'),
       damageFlash: document.getElementById('damage-flash'),
@@ -1425,6 +1428,16 @@ export class UI {
 
   setStunned(stunned) {
     this.el.stunOverlay?.classList.toggle('hidden', !stunned);
+  }
+
+  setShieldStatus(shield) {
+    this.el.shieldStatus?.classList.toggle('hidden', !shield);
+    if (!shield) return;
+    const broken = shield.brokenMs > 0;
+    const text = broken ? `ESCUDO QUEBRADO · ${Math.ceil(shield.brokenMs / 1000)}s` : `ESCUDO ${shield.health}`;
+    this.el.shieldStatus?.classList.toggle('broken', broken);
+    if (this.el.shieldStatusText) this.el.shieldStatusText.textContent = text;
+    if (this.el.shieldStatusFill) this.el.shieldStatusFill.style.width = `${Math.round(shield.ratio * 100)}%`;
   }
 
   showRouletteNotice(bullet) {

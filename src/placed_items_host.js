@@ -4,6 +4,7 @@ import { MSG } from './network/protocol.js';
 import { hasLineOfSight } from './physics.js';
 import { bodyTouchesBox, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
 import { explodeItem } from './placed_items_damage.js';
+import { bodyScaleOf } from './shrink.js';
 import { areAllies } from './teams.js';
 
 export const MINE_FUSE = 0.35;
@@ -30,8 +31,8 @@ export function stepMinesAndWalls(placed, dt) {
 function checkRemoteBodies(placed) {
   for (const player of placed.game.players.values()) {
     if (!player.alive || player.isLocal || player.isDummy) continue;
-    const { x, y, z } = player;
-    placed.moveBody({ x, y, z, vx: 0, vy: 0, vz: 0 });
+    const { x, y, z, oddStatus } = player;
+    placed.moveBody({ x, y, z, vx: 0, vy: 0, vz: 0, oddStatus });
   }
 }
 
@@ -57,7 +58,7 @@ function findMineTarget(game, mine) {
   const colliders = game.world.getColliders();
   return [...game.players.values()].find((player) => {
     if (!player.alive || player.id === mine.ownerId || areAllies(owner, player)) return false;
-    const centerY = player.y + 0.9;
+    const centerY = player.y + 0.9 * bodyScaleOf(player);
     return Math.hypot(player.x - mine.x, player.z - mine.z) <= MINE_REACH &&
       Math.abs(centerY - mine.y) <= MINE_HEIGHT_REACH &&
       hasLineOfSight(mine.x, mine.y + 0.3, mine.z, player.x, centerY, player.z, colliders);

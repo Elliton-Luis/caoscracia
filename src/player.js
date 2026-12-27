@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS, WEAPONS } from './config.js';
 import { HAND_MODELS } from './bow_model.js';
 import { AIM_DEPTH, aimHeightFor } from './aim_pose.js';
+import { buildRiotShieldModel } from './riot_shield_model.js';
+import { bodyScaleOf } from './shrink.js';
 import { findBodyGroundBelow } from './body_ground.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
@@ -241,7 +243,7 @@ const extrudedWeaponMat = new THREE.MeshLambertMaterial({
   flatShading: true,
 });
 
-const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'golden_sword', 'scythe', 'spear', 'machete', 'baseball_bat', 'crowbar', 'spring_staff', 'throwing_knives']);
+const MELEE_IDS = new Set(['knife', 'katana', 'axe', 'sledgehammer', 'golden_sword', 'scythe', 'spear', 'machete', 'baseball_bat', 'crowbar', 'spring_staff', 'throwing_knives', 'boomerang']);
 const glueRingGeo = new THREE.RingGeometry(0.31, 0.48, 18);
 const glueRingMat = new THREE.MeshBasicMaterial({ color: 0xb6ff36, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
 const umbrellaCanopyGeo = new THREE.ConeGeometry(0.64, 0.27, 8, 1, true).toNonIndexed();
@@ -255,6 +257,7 @@ umbrellaCanopyGeo.setAttribute('color', new THREE.Float32BufferAttribute(umbrell
 const umbrellaCanopyMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
 
 function buildWeaponMesh(weaponId) {
+  if (WEAPONS[weaponId]?.riotShield) return buildRiotShieldModel();
   const group = new THREE.Group();
   const geo = createExtrudedWeaponGeometry(weaponId);
   const mesh = new THREE.Mesh(geo, extrudedWeaponMat);
@@ -266,6 +269,7 @@ function buildWeaponMesh(weaponId) {
   }
 
   group.add(mesh);
+  if (weaponId === 'boomerang') mesh.scale.setScalar(0.65);
   if (weaponId === 'throwing_knives') {
     mesh.rotation.x = 1.08;
     mesh.position.set(0, 0.19, -0.16);
@@ -1036,8 +1040,9 @@ export class Player {
       disposeVisualTree(this.remoteWeaponMesh);
     }
     const mesh = buildWeaponMesh(weaponId);
-    mesh.position.set(0, -0.02, -0.52);
-    mesh.scale.setScalar(0.95);
+    const placement = mesh.userData.thirdPerson;
+    mesh.position.set(...(placement?.position ?? [0, -0.02, -0.52]));
+    mesh.scale.setScalar(placement?.scale ?? 0.95);
     this.remoteWeaponMesh = mesh;
     this.remoteWeaponPivot.add(mesh);
   }
@@ -1518,7 +1523,8 @@ export class Player {
     this.meshGroup.position.set(this.x, this.y + (this._runBounce || 0), this.z);
     this.meshGroup.rotation.y = this.yaw;
     const crouchY = this._squashY ?? (this.crouching ? 0.78 : 1.0);
-    this.meshGroup.scale.set(1, crouchY, 1);
+    const bodyScale = bodyScaleOf(this);
+    this.meshGroup.scale.set(bodyScale, crouchY * bodyScale, bodyScale);
     const headSc = this.chaosHeadScale ?? 1;
     if (this.headGroup) this.headGroup.scale.setScalar(headSc);
     if (this.headHitMesh) this.headHitMesh.scale.setScalar(headSc);

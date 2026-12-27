@@ -57,6 +57,17 @@ export const ODD_WEAPONS = [
   sidearm('grapple_gun', 68, 'Gancho', 'GANCHO', 'Acerte uma superfície e puxe-se até ela · Pular solta · 2', 0xe7c98a,
     { rope: true, hook: { pullSpeed: 26 }, maxRange: 35, magSize: 2, rpm: 90, reloadTime: 3, spread: 0, adsSpread: 0, tracerDuration: 0.08, tracerSpeed: 180, soundProfile: 'crossbow' }),
 
+  sidearm('shrink_pistol', 70, 'Pistola Encolhedora', 'ENCOLHER', 'Encolhe o rival por 5s e os tiros nele tiram 1,5× · 10 dano', 0xbef264,
+    { hitEffect: 'shrink', shrinkDuration: 5, damage: 10, headshotMultiplier: 1, rpm: 48, magSize: 2, reloadTime: 2.4, maxRange: 60, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.16, tracerSpeed: 200, soundProfile: 'railgun' }),
+
+  melee('boomerang', 71, 'Bumerangue', 'BUMERANGUE', 'Golpeia de perto ou arremessa: fere na ida e na volta',
+    { damage: 34, range: 2.3 },
+    { name: 'Arremesso', type: 'boomerang', hostAims: true, damage: 45, range: 22, cooldown: 4, color: 0xf59e0b }),
+  { ...melee('riot_shield', 72, 'Escudo de Choque', 'ESCUDO', 'Para tiros pela frente (200 de vida) · Investida de 7 m',
+    { damage: 30, range: 2.2, moveSpeedMult: 0.85, swingType: 'thrust' },
+    { name: 'Investida', type: 'shield_charge', hostAims: true, damage: 40, range: 7, duration: 0.35, push: 22, cooldown: 6, color: 0x38bdf8 }),
+    riotShield: { health: 200, brokenSeconds: 8, arcDegrees: 120 } },
+
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada que arremessa rivais MUITO longe na horizontal · Escudo reduz dano em 60% por 1,5s',
     { damage: 38, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96, horizontalKnockback: 180, knockbackUp: 10 },
     { name: 'PARE!', type: 'guard', guardDuration: 1.5, guardDamageMult: 0.4, cooldown: 7, color: 0xf87171 }),

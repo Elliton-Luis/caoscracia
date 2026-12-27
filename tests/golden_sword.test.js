@@ -694,6 +694,8 @@ const OTHER_MELEE = {
   plunger: [31, 2.25, 0, 9, 39],
   pizza_cutter: [25, 2.05, 20, 6, 2.2],
   broken_keytar: [42, 2.75, 0, 7, 6.5],
+  boomerang: [34, 2.3, 45, 4, 22],
+  riot_shield: [30, 2.2, 40, 6, 7],
 };
 
 test('Nunca: nas outras armas brancas só o dano muda (task 26), e não o alcance nem a espera', () => {
