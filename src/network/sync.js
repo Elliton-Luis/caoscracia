@@ -30,6 +30,7 @@ export class StateInterpolator {
       crouching: Boolean(snapshot.crouching),
       umbrellaOpen: Boolean(snapshot.umbrellaOpen),
       aiming: Boolean(snapshot.aiming),
+      charging: Boolean(snapshot.charging),
     });
 
     if (buf.length > this.maxBuffer) {
@@ -74,6 +75,7 @@ export class StateInterpolator {
         crouching: latest.crouching,
         umbrellaOpen: latest.umbrellaOpen,
         aiming: latest.aiming,
+        charging: latest.charging,
       };
     }
 
@@ -96,6 +98,7 @@ export class StateInterpolator {
           crouching: b.crouching,
           umbrellaOpen: (renderTime < b.t ? a : b).umbrellaOpen,
           aiming: b.aiming,
+          charging: b.charging,
         };
       }
     }

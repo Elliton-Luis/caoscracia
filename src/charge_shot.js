@@ -11,6 +11,7 @@ export function chargedWeapon(config, charge) {
   const amount = clampCharge(charge);
   return {
     ...config,
+    chargeLevel: amount,
     damage: mix(config.charge.minDamage, config.damage, amount),
     maxRange: mix(config.charge.minRange, config.maxRange, amount),
   };

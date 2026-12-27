@@ -54,6 +54,8 @@ export const ODD_WEAPONS = [
     { roulette: { selfDamage: 50 }, damage: 40, headshotMultiplier: 1.5, rpm: 80, magSize: 6, reloadTime: 2.4, maxRange: 70, spread: 0.012, adsSpread: 0.003, adsFov: 55, recoilKick: 0.07, cameraKick: 0.028, tracerDuration: 0.09, tracerSpeed: 220, soundProfile: 'shotgun', noBulletHole: false }),
   sidearm('taser', 64, 'Taser', 'TASER', 'De perto, paralisa o rival por 1s · 15 dano · 1 carga', 0x7dd3fc,
     { hitEffect: 'stun', stunDuration: 1, damage: 15, headshotMultiplier: 1, magSize: 1, reloadTime: 3, maxRange: 9, spread: 0.008, adsSpread: 0.002, tracerDuration: 0.18, tracerSpeed: 90, soundProfile: 'railgun' }),
+  sidearm('grapple_gun', 68, 'Gancho', 'GANCHO', 'Acerte uma superfície e puxe-se até ela · Pular solta · 2', 0xe7c98a,
+    { rope: true, hook: { pullSpeed: 26 }, maxRange: 35, magSize: 2, rpm: 90, reloadTime: 3, spread: 0, adsSpread: 0, tracerDuration: 0.08, tracerSpeed: 180, soundProfile: 'crossbow' }),
 
   melee('stop_sign', 35, 'Placa de Trânsito PARE', 'PARE', 'Pancada pesada que arremessa rivais MUITO longe na horizontal · Escudo reduz dano em 60% por 1,5s',
     { damage: 38, rpm: 50, range: 2.7, swingType: 'heavy', moveSpeedMult: 0.96, horizontalKnockback: 180, knockbackUp: 10 },

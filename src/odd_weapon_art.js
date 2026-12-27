@@ -1,5 +1,8 @@
+import { PACK_WEAPON_ART_2 } from './pack_weapon_art_2.js';
+
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  grapple_gun: PACK_WEAPON_ART_2.grapple_gun,
   heavy_mortar: (p) => {
     // Base pesada + tubo largo de morteiro + alça + anéis de reforço laranja
     p(3, 18, 13, 11, '#334155'); p(5, 19, 9, 4, '#64748b');

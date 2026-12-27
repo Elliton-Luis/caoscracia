@@ -1,5 +1,8 @@
-// Silhuetas 64×36 das armas do primeiro pacote: a boca aponta para a direita.
+import { PACK_WEAPON_ART_2 } from './pack_weapon_art_2.js';
+
+// Silhuetas 64×36 das armas dos pacotes: a boca aponta para a direita.
 export const PACK_WEAPON_ART = {
+  ...PACK_WEAPON_ART_2,
   famas: (p) => {
     // Corpo bullpup: soleira atrás, carregador atrás do punho
     p(3, 14, 4, 15, '#111827'); p(7, 15, 33, 9, '#4b5320'); p(9, 15, 29, 2, '#6b7532');

@@ -27,6 +27,8 @@ export const RELOAD_PROFILES = {
   famas: ['magazine', 0x27272a], lever_rifle: ['shell', 0xc69a3a], compound_bow: ['bolt', 0xd6a760],
   russian_roulette: ['cylinder', 0x71717a], taser: ['battery', 0xfacc15],
   lottery_gun: ['confetti', 0xa855f7],
+  saw_launcher: ['magazine', 0x94a3b8], harpoon: ['bolt', 0xcbd5e1],
+  grapple_gun: ['bolt', 0xd6c08a], gauss: ['battery', 0x22d3ee],
 };
 
 const clamp = (v) => Math.max(0, Math.min(1, v));

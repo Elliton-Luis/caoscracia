@@ -79,7 +79,7 @@ test('comp. 1: nenhuma outra arma de projétil muda de velocidade, gravidade ou 
   assert.deepEqual(others.sort(), [
     ['blink_launcher', 45, 3.2, 0], ['espresso_pistol', 42, 8, 0], ['flare_pistol', 54, 4.5, 0],
     ['glue_launcher', 48, 1.2, 0], ['gravity_launcher', 45, 0, 0], ['magnet_pistol', 37.5, 3, 0],
-    ['overdrive_pistol', 43.5, 2, 0], ['remote_pistol', 37.5, 4.5, 0], ['slingshot', 34, 12, 6.5],
+    ['overdrive_pistol', 43.5, 2, 0], ['remote_pistol', 37.5, 4.5, 0], ['saw_launcher', 32, 0, 0], ['slingshot', 34, 12, 6.5],
     ['throwing_knives', 43.5, 4.5, 0], ['wind_launcher', 42, 0, 0],
   ]);
 });

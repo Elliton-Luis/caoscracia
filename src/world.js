@@ -15,6 +15,7 @@ import { findRampCeiling, isStuckUnderRamp } from './ramp_solid.js';
 import { clearBodyGroundFinder, setBodyGroundFinder } from './body_ground.js';
 import { applyHurricaneWind, Hurricane } from './hurricane.js';
 import { shouldDetonateNear } from './proximity_fuse.js';
+import { addSawDisc, isDiscAbandoned, listNewDiscCuts } from './saw_disc.js';
 import { findTouchedUtility, listArmedUtilities, UTILITY_HIT_RADIUS } from './grenade_shots.js';
 import { HUNTER_ID, ImmortalHunter } from './hunter.js';
 import { CompanyEncounter, CRYSTAL_BOSS_ID, GHOST_ID } from './company.js';
@@ -1415,6 +1416,8 @@ export class World {
       handle.position.z = 0.16;
       knife.add(blade, handle);
       group.add(knife);
+    } else if (cfg?.sawDisc) {
+      ({ spinner: flame, hitMesh } = addSawDisc(this, group, id));
     } else {
       const bodyColor = utilityColor ?? (weaponId === 'rpg' ? 0x3f5233 : 0x525860);
       const noseColor = utilityColor != null ? 0xe0faff : weaponId === 'rpg' ? 0x657d54 : 0xca8a04;
@@ -1481,6 +1484,8 @@ export class World {
       originZ: origin.z,
       launchSpeed: speed,
       isPellet,
+      disc: Boolean(cfg?.sawDisc),
+      cutIds: new Set(),
       bouncesLeft: cfg?.projectileBounces ?? 0,
       bounceCount: 0,
       bounceRestitution: cfg?.bounceRestitution ?? 0.82,
@@ -1520,24 +1525,39 @@ export class World {
     return r;
   }
 
-  // `onPlacedBounce` avisa cada quique num objeto colocado, antes de o projétil mudar de direção.
-  stepRockets(dt, players, onDetonate, onPlacedBounce = null) {
+  // `onPlacedBounce` avisa cada quique num objeto colocado, antes de o projétil mudar de direção, e cada
+  // corte do disco num deles. `onCut` avisa cada jogador que o disco cortou.
+  stepRockets(dt, players, onDetonate, onPlacedBounce = null, onCut = null) {
     const toDetonate = [];
+    const cuts = [];
     this._onPlacedBounce = onPlacedBounce;
 
     for (const r of this.rockets.values()) {
+      if (r.disc && isDiscAbandoned(r, players)) {
+        this.removeRocket(r.id);
+        continue;
+      }
       r.age += dt;
       // Partes curtas impedem que um projétil rápido atravesse o alvo entre dois passos.
       const parts = Math.max(1, Math.ceil(Math.hypot(r.vx, r.vy, r.vz) * dt / MAX_ROCKET_PART_DISTANCE));
       let detonation = null;
       for (let part = 0; part < parts && !detonation; part++) {
         detonation = this._advanceRocket(r, dt / parts, players);
+        if (r.disc) this._cutWithDisc(r, players, cuts);
       }
       if (detonation) toDetonate.push(detonation);
     }
 
+    for (const [disc, playerId] of cuts) onCut?.(disc, playerId);
     for (const item of toDetonate) {
       if (onDetonate) onDetonate(item.rocket, item.point, item.directHitPlayerId, item.directHitGrenadeId);
+    }
+  }
+
+  _cutWithDisc(r, players, cuts) {
+    for (const playerId of listNewDiscCuts(r, players)) {
+      cuts.push([r, playerId]);
+      this.addImpactSparks({ x: r.x, y: r.y, z: r.z }, null, 0xef4444, 5);
     }
   }
 
@@ -1563,7 +1583,7 @@ export class World {
     else r.flame.rotation.z += dt * 18;
     r.group.updateMatrixWorld(true);
 
-    const direct = this._detonateOnDirectHit(r, players);
+    const direct = r.disc ? null : this._detonateOnDirectHit(r, players);
     if (direct) return direct;
 
     if (shouldDetonateNear(r, players, this.getColliders())) {
@@ -1624,6 +1644,7 @@ export class World {
   _bounceRocket(r, hit, isFloor) {
     if (!r.infiniteBounce && !r.infiniteFloorBounce) r.bouncesLeft--;
     r.bounceCount++;
+    r.cutIds.clear();
     _pos.set(r.vx, r.vy, r.vz).reflect(_normal).multiplyScalar(r.bounceRestitution);
     if (isFloor) {
       if (r.bounceVerticalMult !== 1) _pos.y *= r.bounceVerticalMult;
@@ -1688,6 +1709,11 @@ export class World {
       if (!entry || entry.distanceTo(_from) > stepDist) continue;
       if (!hasLineOfSight(r.x, r.y, r.z, entry.x, entry.y, entry.z, this.getColliders())) continue;
       const point = entry.clone();
+      // O disco atravessa Mina, C4 e Cama, como faz com os jogadores.
+      if (r.disc) {
+        this._cutPlacedWithDisc(r, point, id);
+        continue;
+      }
       setFaceNormal(point, bounds, _normal);
       const isFloor = _normal.y > 0.55;
       if (r.age < r.maxAge && this._canRocketBounce(r, isFloor)) {
@@ -1700,10 +1726,17 @@ export class World {
     return null;
   }
 
+  _cutPlacedWithDisc(r, point, id) {
+    if (r.cutIds.has(id)) return;
+    r.cutIds.add(id);
+    this.addImpactSparks(point, null, 0xef4444, 5);
+    this._onPlacedBounce?.(r, point, id);
+  }
+
   _trailRocketSmoke(r, dt) {
     // Fumaça suave saindo da cauda enquanto voa!
     r.smokeAcc += dt;
-    if (!r.knife && !r.isPellet && r.smokeAcc >= 0.028) {
+    if (!r.knife && !r.disc && !r.isPellet && r.smokeAcc >= 0.028) {
       r.smokeAcc = 0;
       this.addSmokePuff(
         {

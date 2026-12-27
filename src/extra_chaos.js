@@ -44,7 +44,8 @@ export function isBlinkHidden(playerId, gameTimeMs, shownUntilMs = 0) {
 export function getRicochetLimit(weaponCfg, effects) {
   const own = weaponCfg.ricochetBounces ?? 0;
   const isInstantBullet = !(weaponCfg.melee || weaponCfg.isFlamethrower || weaponCfg.explosive || weaponCfg.isThrowingKnife ||
-    weaponCfg.windImpulse || weaponCfg.utilityImpact || weaponCfg.isGrenadeLauncher || weaponCfg.isCloak);
+    weaponCfg.windImpulse || weaponCfg.utilityImpact || weaponCfg.isGrenadeLauncher || weaponCfg.isCloak ||
+    weaponCfg.sawDisc || weaponCfg.rope);
   if (!effects.ricochet || !isInstantBullet) return own;
   return Math.max(own, (weaponCfg.pellets ?? 1) > 1 ? 1 : effects.ricochet);
 }

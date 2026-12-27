@@ -110,6 +110,7 @@ export function createStateMessage(playerId, snap) {
     crouching: Boolean(snap.crouching),
     umbrellaOpen: Boolean(snap.umbrellaOpen),
     aiming: Boolean(snap.aiming),
+    charging: Boolean(snap.charging),
   };
 }
 

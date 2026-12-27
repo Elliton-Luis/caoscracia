@@ -28,6 +28,10 @@ import { explodeInFlight, pressDetonator } from './placed_items_detonator.js';
 import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeItems } from './placed_items_damage.js';
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
+import { ChargeHum } from './charge_hum.js';
+import { admitHarpoonShot, releasePulls, startHarpoonPull, startHookPull, stepPulls } from './harpoon.js';
+import { Ropes } from './rope_view.js';
+import { admitPiercingShot, pierceThinWall } from './wall_pierce.js';
 import { admitStun, applyStun, cannotAttack, freezeInput, isStunned, sparkStunnedPlayers } from './stun.js';
 import {
   applyUtilityPushes, collectBlastReactions, collectForceReactions, collectShotReactions,
@@ -689,11 +693,24 @@ export class Game {
     this._previewPlayer = mannequin;
   }
 
+  // Criados no primeiro uso: precisam só da cena e do áudio.
+  get ropes() {
+    this._ropes ??= new Ropes(this);
+    return this._ropes;
+  }
+
+  get chargeHum() {
+    this._chargeHum ??= new ChargeHum(this.audio);
+    return this._chargeHum;
+  }
+
   _loadMap(mapId) {
     const baseMap = MAPS[mapId] || MAPS[MATCH.DEFAULT_MAP];
     const withFlag = this._matchObjective === 'ctf' && baseMap.id !== 'shooting_range';
     if (this.world && this.mapData?.id === baseMap.id && Boolean(this.mapData.flagTower) === withFlag) return;
     const nextMap = withFlag ? addFlagTower(baseMap) : baseMap;
+    this.ropes.clear();
+    releasePulls(this.players);
     if (this.world) {
       this.placed.clear();
       this.world.dispose();
@@ -718,6 +735,7 @@ export class Game {
   _releaseWorld() {
     this._setSceneVisible(false);
     this.placed.clear();
+    this.ropes.clear();
     this.world?.dispose?.();
     this.world = null;
     this.mapData = MAPS[MATCH.DEFAULT_MAP];
@@ -2665,7 +2683,7 @@ export class Game {
     if (!shooter || !shooter.alive) return;
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS[shooter.weaponId] || WEAPONS[MATCH.DEFAULT_WEAPON];
-    if (weaponCfg.melee || weaponCfg.isThrowingKnife || weaponCfg.windImpulse || weaponCfg.utilityImpact || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
+    if (weaponCfg.melee || weaponCfg.isThrowingKnife || weaponCfg.windImpulse || weaponCfg.utilityImpact || weaponCfg.sawDisc || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
 
     // Loteria: o convidado só manda a mira; efeito e acertos quem decide é o host.
     if (weaponCfg.lottery) {
@@ -2705,6 +2723,7 @@ export class Game {
         this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
       }
     }
+    this.ropes.showShot(shooterId, weaponCfg, pellets);
     shooter.triggerMuzzleFlash();
     this.audio.playShoot(false, weaponCfg.soundProfile, msg.origin || shooter);
 
@@ -2733,7 +2752,7 @@ export class Game {
 
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
     if (isLotteryProjectile(msg.id)) return;
-    if (!(weaponCfg.explosive || weaponCfg.isThrowingKnife) || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
+    if (!(weaponCfg.explosive || weaponCfg.isThrowingKnife || weaponCfg.sawDisc) || !this._allowsChaosWeapon(weaponCfg.id, shooterId) || (this.isHost && shooter.weaponId !== weaponCfg.id)) return;
     if (this.isHost && !this._hostValidateAmmoAndCadence(shooterId, weaponCfg)) {
       return;
     }
@@ -2770,7 +2789,8 @@ export class Game {
   _hostDetonateRocket(rocket, point, directHitPlayerId = null, detonatedById = null, directGrenadeId = null) {
     if (!this.isHost || !rocket) return;
     const weaponCfg = WEAPONS[rocket.weaponId];
-    if (this.world.company && rocket.damage > 0) {
+    // O disco do Lança-Serras não fere nem empurra o Caçador e o chefe.
+    if (this.world.company && rocket.damage > 0 && !weaponCfg?.sawDisc) {
       for (const id of [CRYSTAL_BOSS_ID, GHOST_ID]) {
         const target = this.world.company.getTarget(id);
         if (!target) continue;
@@ -2785,7 +2805,7 @@ export class Game {
         }
       }
     }
-    const hunter = this.world.hunter;
+    const hunter = weaponCfg?.sawDisc ? null : this.world.hunter;
     if (hunter && weaponCfg && (directHitPlayerId === HUNTER_ID ||
         (hunter.contains(point.x, point.y, point.z, rocket.splashRadius) &&
           hasLineOfSight(point.x - rocket.dx * 0.14, point.y - rocket.dy * 0.14, point.z - rocket.dz * 0.14,
@@ -2821,6 +2841,11 @@ export class Game {
 
   _hostDamageRocketVictims(rocket, point, directHitPlayerId, detonatedById) {
     const weaponCfg = WEAPONS[rocket.weaponId];
+    // O disco já cortou no caminho: no fim só a regra Balas Explosivas fere em área.
+    if (weaponCfg?.sawDisc) {
+      if (this._chaosEffects.explosiveShots) this._hostResolveShotDamage(rocket.shooterId, weaponCfg, [{ hitPoint: point }]);
+      return;
+    }
     const travelDist = rocket.originX !== undefined
       ? Math.hypot(point.x - rocket.originX, point.y - rocket.originY, point.z - rocket.originZ)
       : 0;
@@ -3001,8 +3026,9 @@ export class Game {
     this.world.removeRocket(msg.id);
     const weaponCfg = WEAPONS[msg.weaponId] || WEAPONS.bazooka;
     const radius = msg.splashRadius || weaponCfg.splashRadius || 4.5;
-    if (weaponCfg.isThrowingKnife) {
+    if (weaponCfg.isThrowingKnife || weaponCfg.sawDisc) {
       this.world.addImpactSparks(msg.point, null, 0xcbd5e1, 4);
+      if (weaponCfg.sawDisc && this._chaosEffects.explosiveShots) this.world.addExplosion(msg.point, 2.2, 0xf97316);
       return;
     }
 
@@ -3178,6 +3204,12 @@ export class Game {
       if (p === this.localPlayer) this.weapon.cancelQueuedShot();
       return;
     }
+    if (kind === 'harpoon') {
+      const { harpoon } = WEAPONS[weaponId];
+      this.ropes.link(shooterId, targetId, weaponId, harpoon.duration, harpoon.stopDistance);
+      startHarpoonPull(this, shooterId, p, weaponId, harpoon);
+      return;
+    }
     if (kind === 'overdrive') {
       if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 5000) return;
       p.oddStatus.overdrive = { until: this._gameTimeMs + durationMs, speedBoost: WEAPONS.overdrive_pistol.speedBoost };
@@ -3248,6 +3280,16 @@ export class Game {
       this._hostBackfire(shooterId, weaponCfg);
       return;
     }
+    if (weaponCfg.wallPierce) {
+      const shot = admitPiercingShot(this, shooterId, weaponCfg, pellets);
+      // O Muro atravessado também perde vida, pelo dano cheio.
+      if (shot.wallPoint) {
+        shootItems(this.placed, shooterId, weaponCfg, [{ hitPoint: shot.wallPoint }],
+          (distance) => computeWeaponDamage(weaponCfg, false, distance));
+      }
+      ({ config: weaponCfg, pellets } = shot);
+    }
+    if (weaponCfg.hitEffect === 'harpoon') pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
     for (const p of pellets) {
       if (p.hitRocketId) {
@@ -3335,6 +3377,8 @@ export class Game {
           this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'flash') {
           this._emitOddWeaponEffect({ kind: 'flash', shooterId, targetId: victimId, weaponId: weaponCfg.id });
+        } else if (weaponCfg.hitEffect === 'harpoon') {
+          this._emitOddWeaponEffect({ kind: 'harpoon', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'stun') {
           const durationMs = weaponCfg.stunDuration * 1000;
           if (admitStun(victim, this._gameTimeMs, durationMs)) {
@@ -4035,6 +4079,7 @@ export class Game {
         this.world.skyDome.updateMatrix();
       }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
+      this.chargeHum.update(this.inMatch ? this.players.values() : [], frameDt);
       this._syncTeamViews();
       if (this.inMatch) this.renderer.render(this.scene, this.camera);
 
@@ -4159,6 +4204,8 @@ export class Game {
     this._gameTimeMs += dt * 1000;
     this._clearCurseNotice();
     this.world.stepHurricane(dt);
+    stepPulls(this);
+    this.ropes.update(dt);
     // Na luz vermelha da Batatinha o jogador precisa conseguir parar: sem gelo, vento ou puxão.
     const redLight = this.party?.state?.light?.phase === 'red';
     const lovePull = this._chaosEffects.loveMagnet && !redLight;
@@ -4318,6 +4365,7 @@ export class Game {
         this.weapon.cancelQueuedShot();
       }
       const fireResult = this.weapon.tryFire(moveInput.fire);
+      local.charging = this.weapon.charger.level !== null;
       if (fireResult.fired) {
         if (this.weapon.config.isThrowingKnife) {
           local.knifeThrowStarted = this._gameTimeMs;
@@ -4520,13 +4568,15 @@ export class Game {
         // Cliente remove visualmente ao colidir; confirmação de dano vem do host
         this.world.removeRocket(rocket.id);
         const wCfg = WEAPONS[rocket.weaponId] || WEAPONS.bazooka;
-        if (!wCfg.isThrowingKnife && !wCfg.windImpulse && !wCfg.utilityImpact) {
+        if (!wCfg.isThrowingKnife && !wCfg.sawDisc && !wCfg.windImpulse && !wCfg.utilityImpact) {
           this.world.addExplosion(point, rocket.splashRadius, wCfg.tracerColor);
           this.audio.playExplosion(true, point);
         }
       }
     }, (rocket, point, placedId) => {
       if (this.isHost) bounceRocketOnItem(this.placed, rocket, WEAPONS[rocket.weaponId], point, placedId);
+    }, (disc, playerId) => {
+      if (this.isHost) this._hostProcessHit(disc.shooterId, playerId, disc.damage, false, false, disc.weaponId);
     });
 
     // Atualiza invisibilidade da Camuflagem Óptica (expira em 10s ou imediatamente ao trocar de arma)
@@ -4962,7 +5012,7 @@ export class Game {
         damage: rocket.damage, maxPellets: 1, origin: from,
       });
     }
-    if (cfg?.isThrowingKnife || cfg?.utilityImpact === 'pellet' || cfg?.utilityImpact === 'flare') return hits;
+    if (cfg?.isThrowingKnife || cfg?.sawDisc || cfg?.utilityImpact === 'pellet' || cfg?.utilityImpact === 'flare') return hits;
     const blastRadius = radius || 4.5;
     const damage = this._rocketBlastDamage(rocket, point);
     return hits.concat(this._collectBlastUtilityReactions(source, blastRadius,
@@ -5813,7 +5863,7 @@ export class Game {
     }
 
     // Bazuca e RPG lançam míssil físico voando com fumaça na cauda!
-    if (cfg.explosive || cfg.isThrowingKnife) {
+    if (cfg.explosive || cfg.isThrowingKnife || cfg.sawDisc) {
       const rocketId = `${local.id}-${++this._rocketSeq}`;
       const rocketOrigin = { x: _tracerStart.x, y: _tracerStart.y, z: _tracerStart.z };
       const rocketDir = { x: _shotDir.x, y: _shotDir.y, z: _shotDir.z };
@@ -5857,9 +5907,11 @@ export class Game {
     ).map((pellet) => applyNearMiss(pellet, {
       origin, shooter: local, players: this.players,
       colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
-    }));
+    })).map((pellet) => pierceThinWall(this, { config: cfg, origin, pellet, targetMeshes }));
 
     this._drawShotImpacts(_tracerStart, pellets, cfg);
+    this.ropes.showShot(local.id, cfg, pellets);
+    if (cfg.hook) startHookPull(local, pellets[0], cfg);
 
     this.weapon.recordShot(hitsRival(pellets, local, this.players));
     const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, pellets, cfg.charge ? this.weapon.releasedCharge : undefined);
@@ -5991,6 +6043,7 @@ export class Game {
         p.crouching = Boolean(sampled.crouching);
         p.umbrellaOpen = p.alive && p.weaponId === 'spring_umbrella' && sampled.umbrellaOpen;
         p.isAiming = Boolean(sampled.aiming);
+        p.charging = Boolean(sampled.charging);
       }
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
       this._updateBlink(p);

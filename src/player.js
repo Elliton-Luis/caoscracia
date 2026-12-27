@@ -1599,6 +1599,7 @@ export class Player {
       crouching: this.crouching,
       umbrellaOpen: this.umbrellaOpen,
       aiming: Boolean(this.isAiming),
+      charging: Boolean(this.charging),
     };
   }
 }

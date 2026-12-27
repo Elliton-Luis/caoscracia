@@ -108,7 +108,7 @@ export function bounceRocketOnItem(placed, rocket, weaponCfg, point, itemId) {
 // Impacto de míssil, faca ou outro projétil: direto em quem foi tocado, em área se explodir.
 export function hitItemsWithRocket(placed, rocket, weaponCfg, point, attackerId) {
   if (!(rocket.damage > 0) || weaponCfg?.windImpulse) return;
-  const direct = weaponCfg?.isThrowingKnife || ['pellet', 'flare'].includes(weaponCfg?.utilityImpact);
+  const direct = weaponCfg?.isThrowingKnife || weaponCfg?.sawDisc || ['pellet', 'flare'].includes(weaponCfg?.utilityImpact);
   const radius = direct ? 0.2 : rocket.splashRadius || 4.5;
   const source = { x: point.x - rocket.dx * 0.14, y: point.y - rocket.dy * 0.14, z: point.z - rocket.dz * 0.14 };
   const full = direct ? impactDamage(placed, rocket, weaponCfg, point) : placed.game._rocketBlastDamage(rocket, point);

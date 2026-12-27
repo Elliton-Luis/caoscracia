@@ -72,6 +72,8 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   const height = cfg.HEIGHT;
   const inWater = isInWater(state, surfaceOpts?.waterZones);
 
+  const { vx: pulledVx, vz: pulledVz } = state;
+
   // Direção desejada no plano XZ a partir do yaw do jogador
   const forwardX = -Math.sin(state.yaw);
   const forwardZ = -Math.cos(state.yaw);
@@ -180,6 +182,13 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     state.vy = cfg.JUMP_SPEED * jumpScale * 0.9;
   }
 
+  // Gancho: pular solta o cabo e a velocidade do puxão continua.
+  if (state.grapple?.releaseOnJump && jumpPressed) {
+    state.grapple = null;
+    state.vx = pulledVx;
+    state.vz = pulledVz;
+  }
+
   // Puxão ativo da Ventosa (desentupidor): puxa forte até o alvo e solta na hora ao bater!
   let grappling = false;
   if (state.grapple) {
@@ -188,7 +197,9 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
     const gz = state.grapple.z - state.z;
     const gDist = Math.hypot(gx, gy, gz);
     state.grapple.ttl -= dt;
-    if (gDist <= 1.25 || state.grapple.ttl <= 0) {
+    if (gDist <= (state.grapple.stopAt ?? 1.25) || state.grapple.ttl <= 0) {
+      // O arpoado para onde chegou, sem embalo para atropelar quem atirou.
+      if (state.grapple.stopAt) { state.vx = 0; state.vz = 0; }
       state.grapple = null;
     } else {
       grappling = true;
@@ -243,7 +254,7 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles, prevX, prevZ);
-  if (grappling && (state.grounded || Math.abs(state.vy) < 0.05)) {
+  if (grappling && !state.grapple.keepOnGround && (state.grounded || Math.abs(state.vy) < 0.05)) {
     state.grapple = null;
     state.vx *= 0.25;
     state.vz *= 0.25;
