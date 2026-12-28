@@ -35,6 +35,9 @@ export const NETWORK = {
   ],
 };
 
+// Vale só para dano de arma contra outro jogador; os dados das armas guardam o valor cheio.
+export const PLAYER_DAMAGE_SCALE = 0.75;
+
 export const PLAYER = {
   MAX_HEALTH: 100,
   HEALTH_REGEN_DELAY: 4,
@@ -420,7 +423,7 @@ export const WEAPONS = {
     slot: 1,
     name: 'Metralhadora',
     shortName: 'SMG',
-    summary: '460 RPM · 11 dano · 30',
+    summary: '460 RPM · 8 dano · 30',
     rpm: 460,
     damage: 11,
     headshotMultiplier: 1.5,
@@ -444,7 +447,7 @@ export const WEAPONS = {
     slot: 2,
     name: 'Escopeta',
     shortName: 'DOZE',
-    summary: '8x26 dano · 6',
+    summary: '8x20 dano · 6',
     rpm: 58,
     damage: 26, // 8 x 26 = 208 HP de perto
     headshotMultiplier: 1.25,
@@ -468,8 +471,9 @@ export const WEAPONS = {
     id: 'sniper',
     slot: 3,
     name: 'Sniper',
+    keepsLethalHit: true, // O acerto especial letal não passa pela escala de dano
     shortName: 'SNIPER',
-    summary: '41 corpo · 119 HS até 22m (68 longe) · Lenta e pesada',
+    summary: '31 corpo · 119 HS até 22m (51 longe) · Lenta e pesada',
     rpm: 30, // 2,0s entre tiros (favorece trocação!)
     damage: 41,
     armDamage: 17,
@@ -508,7 +512,7 @@ export const WEAPONS = {
     slot: 4,
     name: 'AK-47',
     shortName: 'AK-47',
-    summary: '390 RPM · 34 dano · 30',
+    summary: '390 RPM · 26 dano · 30',
     rpm: 390,
     damage: 34,
     headshotMultiplier: 1.6,
@@ -646,7 +650,7 @@ export const WEAPONS = {
   },
   arc_carbine: {
     id: 'arc_carbine', slot: 25, name: 'Carabina Relâmpago', shortName: 'RAIO',
-    summary: '34 de dano fixo em qualquer distância · Raio salta p/ até 2 alvos',
+    summary: '26 de dano fixo em qualquer distância · Raio salta p/ até 2 alvos',
     noDistanceFalloff: true,
     rpm: 367, damage: 34, headshotMultiplier: 1.55, pellets: 1, magSize: 12, reloadTime: 1.5,
     maxRange: 85, automatic: true, spread: 0.013, adsSpread: 0.003, adsFov: 62,
@@ -695,7 +699,7 @@ export const WEAPONS = {
     slot: 8,
     name: 'Shorty (Doze Curta)',
     shortName: 'SHORTY',
-    summary: '2 tiros · 8x29 perto · Curta',
+    summary: '2 tiros · 8x22 perto · Curta',
     rpm: 80,
     damage: 29,
     headshotMultiplier: 1.25,
@@ -720,7 +724,7 @@ export const WEAPONS = {
     slot: 9,
     name: 'Revólver .357',
     shortName: 'REVÓLVER',
-    summary: '6 balas · 59 corpo · 103 HS',
+    summary: '6 balas · 44 corpo · 77 HS',
     rpm: 115,
     damage: 59,
     headshotMultiplier: 1.75,
@@ -744,7 +748,7 @@ export const WEAPONS = {
     slot: 10,
     name: 'Desert Eagle',
     shortName: 'DEAGLE',
-    summary: '7 balas · 54 corpo · 95 HS',
+    summary: '7 balas · 41 corpo · 71 HS',
     rpm: 100, // Cooldown maior entre disparos pesados
     damage: 54,
     headshotMultiplier: 1.75,
@@ -768,7 +772,7 @@ export const WEAPONS = {
     slot: 11,
     name: 'Pistola 9mm',
     shortName: '9MM',
-    summary: '15 balas · 28 dano · Ágil',
+    summary: '15 balas · 21 dano · Ágil',
     rpm: 260,
     damage: 28,
     headshotMultiplier: 1.7,
@@ -792,7 +796,7 @@ export const WEAPONS = {
     slot: 12,
     name: 'Uzi',
     shortName: 'UZI',
-    summary: '680 RPM · 32 balas · 14 dano',
+    summary: '680 RPM · 32 balas · 11 dano',
     rpm: 680,
     damage: 14,
     headshotMultiplier: 1.6,
@@ -812,13 +816,13 @@ export const WEAPONS = {
     soundProfile: 'smg',
   },
 
-  // ---- Armas Brancas (Botão Esq: Ataque | Botão Dir: Skill exclusiva | HS = Hitkill) ----
+  // ---- Armas Brancas (Botão Esq: Ataque | Botão Dir: Skill exclusiva) ----
   chainsaw: {
     id: 'chainsaw',
     slot: 13,
     name: 'Serra Elétrica',
     shortName: 'SERRA',
-    summary: 'Corte contínuo · 23/tick · Bateria 1.5x maior (Troque com [R])',
+    summary: 'Corte contínuo · 17/tick · Bateria 1.5x maior (Troque com [R])',
     melee: true,
     usesBattery: true,
     moveSpeedMult: 1.02,
@@ -850,8 +854,9 @@ export const WEAPONS = {
     id: 'knife',
     slot: 14,
     name: 'Faca',
+    keepsLethalHit: true,
     shortName: 'FACA',
-    summary: '34 dano (113 costas) · Skill: Bote',
+    summary: '26 dano (113 costas) · Skill: Bote',
     melee: true,
     moveSpeedMult: 1.18, // Mais leve e ágil
     rpm: 105, // cooldown ~0.57s
@@ -880,7 +885,7 @@ export const WEAPONS = {
     slot: 8,
     name: 'Katana',
     shortName: 'KATANA',
-    summary: '47 dano · 2.8m · Skill: Corte Relâmpago',
+    summary: '35 dano · 2.8m · Skill: Corte Relâmpago',
     melee: true,
     moveSpeedMult: 1.14,
     rpm: 80, // cooldown 0.75s
@@ -907,7 +912,7 @@ export const WEAPONS = {
     slot: 9,
     name: 'Machado',
     shortName: 'MACHADO',
-    summary: '62 dano · 2.5m · Skill: Executor',
+    summary: '47 dano · 2.5m · Skill: Executor',
     melee: true,
     moveSpeedMult: 1.08,
     rpm: 54, // cooldown ~1.11s
@@ -936,7 +941,7 @@ export const WEAPONS = {
     slot: 10,
     name: 'Marreta',
     shortName: 'MARRETA',
-    summary: '70 dano · 2.6m · Skill: Terremoto',
+    summary: '53 dano · 2.6m · Skill: Terremoto',
     melee: true,
     moveSpeedMult: 1.06,
     rpm: 46, // cooldown ~1.30s
@@ -964,7 +969,7 @@ export const WEAPONS = {
     slot: 33,
     name: 'Lasca de Ouro',
     shortName: 'LASCA',
-    summary: '45 dano · 2.7m · Skill: Estouro Dourado (79 a 40 em área)',
+    summary: '34 dano · 2.7m · Skill: Estouro Dourado (59 a 30 em área)',
     melee: true,
     // O host confere distância, parede e espera desta arma.
     hostChecksReach: true,
@@ -996,7 +1001,7 @@ export const WEAPONS = {
     slot: 11,
     name: 'Foice',
     shortName: 'FOICE',
-    summary: '51 dano (+10 cura) · Cooldown maior · Skill: Ceifa',
+    summary: '38 dano (+10 cura) · Cooldown maior · Skill: Ceifa',
     melee: true,
     moveSpeedMult: 1.12,
     rpm: 52, // cooldown ~1.15s
@@ -1024,7 +1029,7 @@ export const WEAPONS = {
     slot: 12,
     name: 'Lança',
     shortName: 'LANÇA',
-    summary: '54 dano · 3.8m · Skill: Investida',
+    summary: '41 dano · 3.8m · Skill: Investida',
     melee: true,
     moveSpeedMult: 1.12,
     rpm: 64, // cooldown ~0.94s
@@ -1053,7 +1058,7 @@ export const WEAPONS = {
     slot: 29,
     name: 'Facão (Machete)',
     shortName: 'FACÃO',
-    summary: '66 dano · 2.7m · Skill: Corte Brutal (86 dano)',
+    summary: '50 dano · 2.7m · Skill: Corte Brutal (65 dano)',
     melee: true,
     moveSpeedMult: 1.1,
     rpm: 62, // cooldown ~0.97s
@@ -1081,7 +1086,7 @@ export const WEAPONS = {
     slot: 30,
     name: 'Taco de Beisebol',
     shortName: 'TACO',
-    summary: '61 dano · 2.85m · Skill: Home Run (79 dano + arremesso)',
+    summary: '46 dano · 2.85m · Skill: Home Run (59 dano + arremesso)',
     melee: true,
     moveSpeedMult: 1.09,
     rpm: 58, // cooldown ~1.03s
@@ -1110,7 +1115,7 @@ export const WEAPONS = {
     slot: 31,
     name: 'Pé de Cabra',
     shortName: 'PÉ CABRA',
-    summary: '57 dano · 2.55m · Skill: Alavanca (executa <= 45 HP)',
+    summary: '43 dano · 2.55m · Skill: Alavanca (executa <= 45 HP)',
     melee: true,
     moveSpeedMult: 1.12,
     rpm: 68, // cooldown ~0.88s
@@ -1140,7 +1145,7 @@ export const WEAPONS = {
     slot: 32,
     name: 'Soco Inglês',
     shortName: 'SOCO',
-    summary: '45 dano · Ágil · Skill: Gancho Nocaute (75 dano)',
+    summary: '34 dano · Ágil · Skill: Gancho Nocaute (56 dano)',
     melee: true,
     moveSpeedMult: 1.18,
     rpm: 88, // cooldown ~0.68s
@@ -1165,7 +1170,7 @@ export const WEAPONS = {
   },
   spring_staff: {
     id: 'spring_staff', slot: 28, name: 'Bastão de Mola', shortName: 'MOLA',
-    summary: '36 dano · Botão direito: arremessa longe ou impulsiona do chão',
+    summary: '27 dano · Botão direito: arremessa longe ou impulsiona do chão',
     melee: true, moveSpeedMult: 1.1, rpm: 72, damage: 36, range: 3.05, swingType: 'thrust',
     magSize: 1, reloadTime: 0, automatic: false, cameraKick: 0.024,
     skill: { name: 'Elevador', type: 'spring_launch', cooldown: 5.5, range: 4.0, damage: 25, lift: 14.5, push: 22, selfLift: 13.5, color: 0xfde047 },
@@ -1176,7 +1181,7 @@ export const WEAPONS = {
     slot: 15,
     name: 'Lança-Chamas',
     shortName: 'CHAMAS',
-    summary: 'Fogo contínuo em camadas · 12 de dano · 10.5m · 80',
+    summary: 'Fogo contínuo em camadas · 9 de dano · 10.5m · 80',
     soundProfile: 'flamethrower',
     isFlamethrower: true,
     moveSpeedMult: 0.90,
@@ -1202,7 +1207,7 @@ export const WEAPONS = {
     slot: 16,
     name: 'Lança-Granadas MGL',
     shortName: 'MGL',
-    summary: 'Granada parabólica forte · 40 impacto direto + explosão · 6',
+    summary: 'Granada parabólica forte · 30 impacto direto + explosão · 6',
     soundProfile: 'grenade_launcher',
     isGrenadeLauncher: true,
     grenadeType: 'mgl',
@@ -1230,7 +1235,7 @@ export const WEAPONS = {
     slot: 50,
     name: 'Lançador de Recursão',
     shortName: 'RECURSÃO',
-    summary: 'Bombas de Recursão (3 estágios) · 34 impacto direto · 2 cargas',
+    summary: 'Bombas de Recursão (3 estágios) · 26 impacto direto · 2 cargas',
     soundProfile: 'grenade_launcher',
     isGrenadeLauncher: true,
     grenadeType: 'recursion',
@@ -1258,7 +1263,7 @@ export const WEAPONS = {
     slot: 52,
     name: 'Morteiro Pesado',
     shortName: 'MORTEIRÃO',
-    summary: 'Quica infinito no chão até acertar rival ou parede · Explode perto do rival · Explosão enorme (125 dano) · 1 tiro',
+    summary: 'Quica infinito no chão até acertar rival ou parede · Explode perto do rival · Explosão enorme (94 dano) · 1 tiro',
     soundProfile: 'rocket',
     explosive: true,
     infiniteFloorBounce: true,
@@ -1292,7 +1297,7 @@ export const WEAPONS = {
     slot: 17,
     name: 'Besta (Crossbow)',
     shortName: 'BESTA',
-    summary: 'Silenciosa · 73 corpo · Hitkill na cabeça (147 HS) · acerta de raspão · 1',
+    summary: 'Silenciosa · 55 corpo · Hitkill na cabeça (110 HS) · acerta de raspão · 1',
     nearMissRadius: 0.5,
     soundProfile: 'crossbow',
     silenced: true,
@@ -1317,8 +1322,9 @@ export const WEAPONS = {
     id: 'railgun',
     slot: 18,
     name: 'Railgun Laser',
+    keepsLethalHit: true,
     shortName: 'RAILGUN',
-    summary: 'Feixe perfurante · 57 corpo (113 HS em qualquer distância) · 4',
+    summary: 'Feixe perfurante · 43 corpo (113 HS em qualquer distância) · 4',
     soundProfile: 'railgun',
     piercePlayers: true,
     noHeadshotFalloff: true,
@@ -1346,7 +1352,7 @@ export const WEAPONS = {
     slot: 19,
     name: 'M4A1 Silenciada',
     shortName: 'M4A1-S',
-    summary: '520 RPM · Silenciosa · 26 dano · 30',
+    summary: '520 RPM · Silenciosa · 20 dano · 30',
     soundProfile: 'silenced',
     silenced: true,
     moveSpeedMult: 0.94,
@@ -1370,7 +1376,7 @@ export const WEAPONS = {
     slot: 20,
     name: 'Facas Arremessáveis',
     shortName: 'FACAS',
-    summary: '38 de dano · Facas silenciosas e rápidas · 16 facas',
+    summary: '29 de dano · Facas silenciosas e rápidas · 16 facas',
     soundProfile: 'throwing_knives',
     silenced: true,
     isThrowingKnife: true,
@@ -1660,7 +1666,7 @@ export const GRENADES = {
     throwSpeed: 13,
     color: 0xfafafa,
   },
-  // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, só dá hitkill no centro 100%)
+  // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, dano cheio só no epicentro)
   mgl: {
     id: 'mgl',
     name: 'Lança-Granadas MGL',

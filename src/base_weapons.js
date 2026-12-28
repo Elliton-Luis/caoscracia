@@ -1,14 +1,14 @@
 // Armas primárias convencionais, fora de config.js para ele não crescer mais.
 export const BASE_WEAPONS = [
   {
-    id: 'p90', slot: 54, name: 'P90', shortName: 'P90', summary: '750 RPM · 12 dano · 50',
+    id: 'p90', slot: 54, name: 'P90', shortName: 'P90', summary: '750 RPM · 9 dano · 50',
     rpm: 750, damage: 12, pellets: 1, headshotMultiplier: 1.5, magSize: 50, reloadTime: 2.1,
     maxRange: 80, automatic: true, spread: 0.018, adsSpread: 0.008, adsFov: 60, moveSpeedMult: 1.03,
     tracerDuration: 0.06, tracerSpeed: 200, tracerColor: 0xfde68a, recoilKick: 0.018, cameraKick: 0.007,
     soundProfile: 'smg',
   },
   {
-    id: 'dmr', slot: 55, name: 'Fuzil de Precisão DMR', shortName: 'DMR', summary: 'Semiautomática · 47 corpo · 85 HS · 10',
+    id: 'dmr', slot: 55, name: 'Fuzil de Precisão DMR', shortName: 'DMR', summary: 'Semiautomática · 35 corpo · 64 HS · 10',
     rpm: 150, damage: 47, pellets: 1, headshotMultiplier: 1.8, magSize: 10, reloadTime: 2.2,
     maxRange: 140, automatic: false, spread: 0.02, adsSpread: 0.001, adsFov: 40, moveSpeedMult: 0.93,
     hasScope: true, zoomFov: 20, aimSensitivity: 0.62,
@@ -16,21 +16,21 @@ export const BASE_WEAPONS = [
     soundProfile: 'rifle',
   },
   {
-    id: 'lmg', slot: 56, name: 'Metralhadora LMG', shortName: 'LMG', summary: '520 RPM · 19 dano · 100 · Pesada',
+    id: 'lmg', slot: 56, name: 'Metralhadora LMG', shortName: 'LMG', summary: '520 RPM · 14 dano · 100 · Pesada',
     rpm: 520, damage: 19, pellets: 1, headshotMultiplier: 1.5, magSize: 100, reloadTime: 4,
     maxRange: 120, automatic: true, spread: 0.026, adsSpread: 0.01, adsFov: 56, moveSpeedMult: 0.82,
     tracerDuration: 0.08, tracerSpeed: 210, tracerColor: 0xfb923c, recoilKick: 0.036, cameraKick: 0.016,
     soundProfile: 'ak47',
   },
   {
-    id: 'auto_shotgun', slot: 57, name: 'Escopeta Automática', shortName: 'DOZE AUTO', summary: 'Automática · 8x12 dano · 10',
+    id: 'auto_shotgun', slot: 57, name: 'Escopeta Automática', shortName: 'DOZE AUTO', summary: 'Automática · 8x9 dano · 10',
     rpm: 170, damage: 12, pellets: 8, headshotMultiplier: 1.25, magSize: 10, reloadTime: 2.6,
     maxRange: 34, automatic: true, spread: 0.095, adsSpread: 0.07, adsFov: 60, moveSpeedMult: 0.9,
     tracerDuration: 0.08, tracerSpeed: 150, tracerColor: 0xfdba74, recoilKick: 0.055, recoilImpulse: 2.2, cameraKick: 0.028,
     soundProfile: 'shotgun',
   },
   {
-    id: 'double_barrel', slot: 58, name: 'Espingarda de Dois Canos', shortName: 'DOIS CANOS', summary: '2 canos: segure ou clique de novo · 8x14 cada · 2',
+    id: 'double_barrel', slot: 58, name: 'Espingarda de Dois Canos', shortName: 'DOIS CANOS', summary: '2 canos: segure ou clique de novo · 8x11 cada · 2',
     rpm: 60, damage: 14, pellets: 8, headshotMultiplier: 1.25, magSize: 2, reloadTime: 2.3,
     maxRange: 38, automatic: false, spread: 0.085, adsSpread: 0.06, adsFov: 60, moveSpeedMult: 0.95,
     burstCount: 2, burstDelay: 0.2, manualBurst: true,
@@ -38,14 +38,14 @@ export const BASE_WEAPONS = [
     soundProfile: 'shotgun',
   },
   {
-    id: 'm4', slot: 59, name: 'M4 Carabina', shortName: 'M4', summary: '460 RPM · 29 dano · Muito precisa · 30',
+    id: 'm4', slot: 59, name: 'M4 Carabina', shortName: 'M4', summary: '460 RPM · 22 dano · Muito precisa · 30',
     rpm: 460, damage: 29, pellets: 1, headshotMultiplier: 1.6, magSize: 30, reloadTime: 1.9,
     maxRange: 125, automatic: true, spread: 0.005, adsSpread: 0.001, adsFov: 52, moveSpeedMult: 0.95,
     tracerDuration: 0.08, tracerSpeed: 220, tracerColor: 0xfef9c3, recoilKick: 0.038, cameraKick: 0.015,
     soundProfile: 'rifle',
   },
   {
-    id: 'famas', slot: 60, name: 'FAMAS', shortName: 'FAMAS', summary: 'Rajada de 3 tiros por clique · 3×27 dano · 30',
+    id: 'famas', slot: 60, name: 'FAMAS', shortName: 'FAMAS', summary: 'Rajada de 3 tiros por clique · 3×20 dano · 30',
     rpm: 150, damage: 27, pellets: 1, headshotMultiplier: 1.5, magSize: 30, reloadTime: 2.1,
     maxRange: 120, automatic: false, spread: 0.012, adsSpread: 0.003, adsFov: 52, moveSpeedMult: 0.95,
     burstCount: 3, burstDelay: 0.07,
@@ -53,7 +53,7 @@ export const BASE_WEAPONS = [
     soundProfile: 'rifle',
   },
   {
-    id: 'lever_rifle', slot: 61, name: 'Rifle de Alavanca', shortName: 'ALAVANCA', summary: 'Acertos seguidos aceleram o tiro · 58 dano · 8',
+    id: 'lever_rifle', slot: 61, name: 'Rifle de Alavanca', shortName: 'ALAVANCA', summary: 'Acertos seguidos aceleram o tiro · 44 dano · 8',
     rpm: 75, damage: 58, pellets: 1, headshotMultiplier: 1.7, magSize: 8, reloadTime: 2.4,
     maxRange: 130, automatic: false, spread: 0.02, adsSpread: 0.002, adsFov: 45, moveSpeedMult: 0.94,
     hitStreak: { step: 0.15, max: 3, window: 2.5 },
@@ -61,7 +61,7 @@ export const BASE_WEAPONS = [
     soundProfile: 'sniper',
   },
   {
-    id: 'compound_bow', slot: 62, name: 'Arco Composto', shortName: 'ARCO', summary: 'Segure para carregar e solte · até 88 de dano · Silencioso',
+    id: 'compound_bow', slot: 62, name: 'Arco Composto', shortName: 'ARCO', summary: 'Segure para carregar e solte · até 66 de dano · Silencioso',
     rpm: 100, damage: 88, pellets: 1, headshotMultiplier: 1.5, magSize: 1, reloadTime: 0.6,
     maxRange: 120, automatic: false, spread: 0.008, adsSpread: 0.001, adsFov: 50, moveSpeedMult: 1,
     charge: { time: 0.9, minDamage: 22, minRange: 30 },
@@ -78,7 +78,7 @@ export const BASE_WEAPONS = [
     soundProfile: 'rifle',
   },
   {
-    id: 'saw_launcher', slot: 66, name: 'Lança-Serras', shortName: 'SERRAS', summary: 'Disco que atravessa e quica 4 vezes · 45 dano · 5',
+    id: 'saw_launcher', slot: 66, name: 'Lança-Serras', shortName: 'SERRAS', summary: 'Disco que atravessa e quica 4 vezes · 34 dano · 5',
     rpm: 70, damage: 45, pellets: 1, headshotMultiplier: 1, magSize: 5, reloadTime: 2.4,
     maxRange: 96, automatic: false, spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.93,
     noDistanceFalloff: true, sawDisc: true, projectileSpeed: 32, projectileGravity: 0, projectileBounces: 4, bounceRestitution: 1,
@@ -86,7 +86,7 @@ export const BASE_WEAPONS = [
     tracerColor: 0xfb923c, recoilKick: 0.05, cameraKick: 0.02, soundProfile: 'crossbow',
   },
   {
-    id: 'harpoon', slot: 67, name: 'Arpão', shortName: 'ARPÃO', summary: 'Fere e puxa o rival até você · 35 dano · 1',
+    id: 'harpoon', slot: 67, name: 'Arpão', shortName: 'ARPÃO', summary: 'Fere e puxa o rival até você · 26 dano · 1',
     rpm: 60, damage: 35, pellets: 1, headshotMultiplier: 1, magSize: 1, reloadTime: 2.2,
     maxRange: 28, automatic: false, spread: 0.006, adsSpread: 0.001, adsFov: 55, moveSpeedMult: 0.95,
     noDistanceFalloff: true, rope: true, hitEffect: 'harpoon', harpoon: { stopDistance: 2, duration: 0.8 },
@@ -94,7 +94,7 @@ export const BASE_WEAPONS = [
     soundProfile: 'crossbow',
   },
   {
-    id: 'gauss', slot: 69, name: 'Canhão Gauss', shortName: 'GAUSS', summary: 'Segure para carregar · Fura parede fina · até 115 · 3',
+    id: 'gauss', slot: 69, name: 'Canhão Gauss', shortName: 'GAUSS', summary: 'Segure para carregar · Fura parede fina · até 86 · 3',
     rpm: 60, damage: 115, pellets: 1, headshotMultiplier: 1.3, magSize: 3, reloadTime: 3,
     maxRange: 140, automatic: false, spread: 0.008, adsSpread: 0.001, adsFov: 45, moveSpeedMult: 0.86,
     noDistanceFalloff: true, charge: { time: 1.4, minDamage: 30, minRange: 140 }, chargeHum: true,

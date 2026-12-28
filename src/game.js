@@ -3,7 +3,7 @@
 // rede P2P a 30 Hz, proteção de respawn, validação no host, sprite 2.5D, áudio e diagnóstico F3.
 
 import * as THREE from 'three';
-import { DEFAULT_UTILITIES, GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, SIMULATION, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
+import { DEFAULT_UTILITIES, GRAPHICS_PRESETS, GRENADES, MAPS, MATCH, PLAYABLE_MAP_IDS, PLAYER, PLAYER_DAMAGE_SCALE, SIMULATION, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES, WEAPON_LIST } from './config.js';
 import { World } from './world.js';
 import { Player } from './player.js';
 import { updateHairstyle } from './hairstyles.js';
@@ -3553,7 +3553,7 @@ export class Game {
     }
   }
 
-  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null) {
+  _hostProcessHit(attackerId, victimId, damage, isHead = false, allowSelf = false, weaponId = null, weaponNameOverride = null, launcherId = null) {
     // Gun Game vencido: nem as outras vítimas do mesmo golpe recebem dano.
     if (!this.isHost || damage <= 0 || this.objectiveRound?.winnerId || this.coup.blocksActions) return;
     if (!allowSelf && attackerId === victimId) return;
@@ -3584,6 +3584,10 @@ export class Game {
       this._emitOddWeaponEffect({ kind: 'parry', targetId: victimId, weaponId: 'cast_iron_pan' });
       return;
     }
+    // launcherId vale só para a escala: a explosão da Recursão é creditada sem weaponId.
+    const sourceWeapon = WEAPONS[weaponId] ?? WEAPONS[launcherId];
+    const keepsLethal = sourceWeapon?.keepsLethalHit && isHead && damage >= PLAYER.MAX_HEALTH;
+    if (attacker && attacker !== victim && sourceWeapon && !keepsLethal) damage = Math.max(1, Math.round(damage * PLAYER_DAMAGE_SCALE));
     const fixedDamage = weaponNameOverride === 'Boleto de Sangue' || weaponNameOverride === TREACHEROUS_BULLET_NAME;
     if (!fixedDamage) damage = modifyChaosDamage(damage, this._chaosEffects, attacker, victim);
     if (!fixedDamage) damage = shrunkDamage(damage, attacker, victim, WEAPONS[weaponId]);
@@ -4858,6 +4862,7 @@ export class Game {
             shooterId: grenade.shooterId,
             center: point,
             stage,
+            launcherId: grenade.weaponId,
           });
         } else {
           this._pendingExplosions.push({
@@ -4866,6 +4871,7 @@ export class Game {
             shooterId: grenade.shooterId,
             center: point,
             stage,
+            launcherId: grenade.weaponId,
           });
         }
       }
@@ -5029,7 +5035,7 @@ export class Game {
 
   _grenadeSplashDamage(cfg, dist) {
     if (cfg.id !== 'mgl') return cfg.damage * Math.max(0.2, 1 - (dist / cfg.radius) * 0.8);
-    // MGL: só mata hitkill (100 HP) se a explosão pegar 100% no epicentro!
+    // MGL: dano cheio só se a explosão pegar no epicentro.
     if (dist <= cfg.directRadius) return cfg.damage;
     const t = (dist - cfg.directRadius) / Math.max(0.1, cfg.radius - cfg.directRadius);
     return Math.max(18, cfg.maxSplashDamage * (1 - t * 0.78));
@@ -5099,7 +5105,7 @@ export class Game {
       (dist) => damage * Math.max(0.25, 1 - (dist / blastRadius) * 0.75), directGrenadeId));
   }
 
-  _hostTriggerRecursionStage({ id, shooterId, center, stage }) {
+  _hostTriggerRecursionStage({ id, shooterId, center, stage, launcherId }) {
     const cfg = GRENADES.recursion;
     const maxBound = this.mapData.size / 2 - 1;
 
@@ -5136,7 +5142,7 @@ export class Game {
         const selfFactor = victim.id === shooterId ? 0.5 : 1;
         const finalDmg = Math.round(dmg * selfFactor);
         if (finalDmg > 0) {
-          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, ...creditDamage(id, null, 'Bomba de Recursão'));
+          this._hostProcessHit(shooterId, victim.id, finalDmg, stage.name === 'large' && dist <= cfg.directRadius, true, ...creditDamage(id, null, 'Bomba de Recursão'), launcherId);
         }
       }
       blastItems(this.placed, pt, stage.radius, (dist) => this._recursionSplashDamage(stage, dist), shooterId);
@@ -5810,7 +5816,7 @@ export class Game {
       let dmg = isSkill ? skill.damage : cfg.damage;
       let isSpecial = Boolean(h.isHead);
 
-      // Qualquer arma branca na cabeça é HITKILL!
+      // Golpe na cabeça usa pelo menos a vida cheia como dano base.
       if (h.isHead && cfg.lethalMeleeHeadshot !== false) {
         dmg = Math.max(dmg, PLAYER.MAX_HEALTH);
         isSpecial = true;
