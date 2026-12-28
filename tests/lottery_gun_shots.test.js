@@ -5,7 +5,7 @@ import { forced, lottery, relay, TARGET } from './lottery_gun_range.js';
 import { player } from './fake_party_game.js';
 
 // [efeito, campo de shots, vida que o host fica depois do tiro em 500].
-const DIRECT = [['bala', 'bullet', 466], ['sniper', 'sniper_shot', 459], ['chumbo', 'buckshot', 292]];
+const DIRECT = [['bala', 'bullet', 474], ['sniper', 'sniper_shot', 469], ['chumbo', 'buckshot', 344]];
 
 test('T-52 Nunca: bala, sniper e chumbo de um convidado acertam e ferem o host', async (t) => {
   const { values } = await forced(t);

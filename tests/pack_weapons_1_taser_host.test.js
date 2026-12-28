@@ -15,7 +15,7 @@ async function room(t) {
     player(host, 'b').health = 100;
     assert.equal(inject(host, shotMessage('taser', 'b'), 0, shooterId), true, `${shooterId} recusado`);
     deliver(host, guest);
-    assert.equal(player(host, 'b').health, 85, 'o dano não contou');
+    assert.equal(player(host, 'b').health, 89, 'o dano não contou');
   };
   const probe = () => {
     player(host, 'd').health = 100;

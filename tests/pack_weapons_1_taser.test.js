@@ -22,7 +22,7 @@ async function shock(t, id, { distance = 3, hit = true, before = () => {} } = {}
 for (const [role, id] of ROLES) {
   test(`T-51 comp. 11: o alvo do ${role} não anda, não pula e não atira por 1 s`, async (t) => {
     const game = await shock(t, id);
-    assert.equal(game.health(), 85);
+    assert.equal(game.health(), 89);
     const start = { x: game.body.x, z: game.body.z };
     drive(game.victim, { moveZ: 1, moveX: 1, jump: true, fire: true });
     both(game, 56);
@@ -108,7 +108,7 @@ for (const [role, id] of ROLES) {
 
   test(`T-51 tabela: o Taser do ${role} alcança 8,5 m e não 9,8 m`, async (t) => {
     const close = await shock(t, id, { distance: 8.5 });
-    assert.equal(close.health(), 85);
+    assert.equal(close.health(), 89);
     const far = await shock(t, id, { distance: 9.8 });
     assert.equal(far.health(), 100);
   });

@@ -15,17 +15,17 @@ const FIELDS = ['slot', 'name', 'shortName', 'rpm', 'damage', 'pellets', 'headsh
   'summary'];
 const TABLE = {
   p90: [54, 'P90', 'P90', 750, 12, 1, 1.5, 50, 2.1, 80, true, 0.018, 0.008, 60, 1.03, undefined, undefined, 'smg',
-    '750 RPM · 12 dano · 50'],
+    '750 RPM · 9 dano · 50'],
   dmr: [55, 'Fuzil de Precisão DMR', 'DMR', 150, 47, 1, 1.8, 10, 2.2, 140, false, 0.02, 0.001, 40, 0.93, undefined,
-    undefined, 'rifle', 'Semiautomática · 47 corpo · 85 HS · 10'],
+    undefined, 'rifle', 'Semiautomática · 35 corpo · 64 HS · 10'],
   lmg: [56, 'Metralhadora LMG', 'LMG', 520, 19, 1, 1.5, 100, 4, 120, true, 0.026, 0.01, 56, 0.82, undefined, undefined,
-    'ak47', '520 RPM · 19 dano · 100 · Pesada'],
+    'ak47', '520 RPM · 14 dano · 100 · Pesada'],
   auto_shotgun: [57, 'Escopeta Automática', 'DOZE AUTO', 170, 12, 8, 1.25, 10, 2.6, 34, true, 0.095, 0.07, 60, 0.9,
-    undefined, undefined, 'shotgun', 'Automática · 8x12 dano · 10'],
+    undefined, undefined, 'shotgun', 'Automática · 8x9 dano · 10'],
   double_barrel: [58, 'Espingarda de Dois Canos', 'DOIS CANOS', 60, 14, 8, 1.25, 2, 2.3, 38, false, 0.085, 0.06, 60,
-    0.95, 2, 0.2, 'shotgun', '2 canos: segure ou clique de novo · 8x14 cada · 2'],
+    0.95, 2, 0.2, 'shotgun', '2 canos: segure ou clique de novo · 8x11 cada · 2'],
   m4: [59, 'M4 Carabina', 'M4', 460, 29, 1, 1.6, 30, 1.9, 125, true, 0.005, 0.001, 52, 0.95, undefined, undefined,
-    'rifle', '460 RPM · 29 dano · Muito precisa · 30'],
+    'rifle', '460 RPM · 22 dano · Muito precisa · 30'],
 };
 const RELOAD_KINDS = {
   p90: 'magazine', dmr: 'rifle_magazine', lmg: 'belt', auto_shotgun: 'magazine', double_barrel: 'shell',
@@ -127,8 +127,9 @@ test('T-28 comp. 7: a M4 dá mais dano por tiro que a M4A1 Silenciada', () => {
 
 test('T-28 comp. 7: a M4 abre menos que toda outra arma automática de bala, com e sem mira', () => {
   const rivals = WEAPON_LIST.filter((weapon) => weapon.id !== 'm4' && weapon.automatic && !weapon.melee &&
-    !weapon.explosive && !weapon.isFlamethrower && !weapon.isGrenadeLauncher);
+    !weapon.explosive && !weapon.isFlamethrower && !weapon.isGrenadeLauncher && !weapon.laser);
   assert.ok(['ak47', 'm4a1', 'smg'].every((id) => rivals.includes(WEAPONS[id])));
+  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.laser).map((weapon) => weapon.id), ['chaos_laser']);
   for (const key of SPREADS) {
     assert.deepEqual(rivals.filter((weapon) => !(WEAPONS.m4[key] < weapon[key])).map((weapon) => weapon.id), [], key);
   }

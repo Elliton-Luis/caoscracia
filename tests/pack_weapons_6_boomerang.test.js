@@ -14,7 +14,7 @@ async function ready(t, id, distance = 10) {
 const FLIGHT = seconds(3.3);
 
 for (const [role, id] of ROLES) {
-  for (const [distance, damage] of [[2, 34], [2.9, 0]]) {
+  for (const [distance, damage] of [[2, 26], [2.9, 0]]) {
     test(`T-56 comp. 4: o golpe do ${role} a ${distance} m tira ${damage}`, async (t) => {
       const game = await ready(t, id, distance);
       game.aim(0, 1, -distance);
@@ -23,7 +23,7 @@ for (const [role, id] of ROLES) {
     });
   }
 
-  for (const [distance, damage] of [[10, 90], [21.5, 90], [24, 0]]) {
+  for (const [distance, damage] of [[10, 68], [21.5, 68], [24, 0]]) {
     test(`T-56 comp. 4: o arremesso do ${role} a ${distance} m tira ${damage} na ida e volta`, async (t) => {
       const game = await ready(t, id, distance);
       skill(game, id);
@@ -38,8 +38,8 @@ for (const [role, id] of ROLES) {
     game.put('c', 0, -12);
     skill(game, id);
     game.frames(FLIGHT);
-    assert.equal(500 - game.health(), 90);
-    assert.equal(500 - game.health('c'), 90);
+    assert.equal(500 - game.health(), 68);
+    assert.equal(500 - game.health('c'), 68);
   });
 
   test(`T-56 comp. 4: a parede faz o Bumerangue do ${role} voltar antes dela`, async (t) => {
@@ -48,7 +48,7 @@ for (const [role, id] of ROLES) {
     game.wall({ z: [-9, -8] });
     skill(game, id);
     game.frames(FLIGHT);
-    assert.equal(500 - game.health(), 90);
+    assert.equal(500 - game.health(), 68);
     assert.equal(game.health('c'), 500);
   });
 
@@ -61,7 +61,7 @@ for (const [role, id] of ROLES) {
     game.frames(2);
     game.put(id, 10, 0);
     game.frames(FLIGHT);
-    assert.equal(500 - game.health('c'), 45);
+    assert.equal(500 - game.health('c'), 34);
   });
 
   test(`T-56 comp. 5: com o Bumerangue no ar o ${role} não golpeia, e golpeia quando ele volta`, async (t) => {
@@ -76,7 +76,7 @@ for (const [role, id] of ROLES) {
     game.frames(FLIGHT);
     game.aim(1.8, 1, 0);
     game.trigger();
-    assert.equal(game.health(), 466);
+    assert.equal(game.health(), 474);
   });
 
   test(`T-56 comp. 5: com o Bumerangue no ar o ${role} troca de arma e atira`, async (t) => {
@@ -101,7 +101,7 @@ for (const [role, id] of ROLES) {
     game.put(game.targetId, 1.8, 0);
     game.aim(1.8, 1, 0);
     game.trigger();
-    assert.equal(game.health(), 466, 'a mão continua vazia');
+    assert.equal(game.health(), 474, 'a mão continua vazia');
   });
 
   test(`T-56 tabela: o ${role} só arremessa de novo depois de 4 s`, async (t) => {
@@ -116,7 +116,7 @@ for (const [role, id] of ROLES) {
     game.aim(0, 1.3, -30);
     skill(game, id);
     game.frames(FLIGHT);
-    assert.equal(game.health(), 410);
+    assert.equal(game.health(), 432);
   });
 
   for (const [event, happen] of [

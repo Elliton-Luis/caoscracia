@@ -10,7 +10,7 @@ for (const [role, id] of ROLES) {
     test(`T-56 comp. 6: tiro do ${role} a ${angle} graus da frente ${blocked ? 'é parado' : 'fere'}`, async (t) => {
       const game = await shielded(t, id, { angle: degrees(angle) });
       game.shoot();
-      assert.equal(game.health(), blocked ? 100 : 66);
+      assert.equal(game.health(), blocked ? 100 : 74);
     });
   }
 
@@ -71,6 +71,6 @@ for (const [role, id] of ROLES) {
     game.shoot();
     face(game, game.targetId, 0);
     game.shoot();
-    assert.equal(game.health(), 66);
+    assert.equal(game.health(), 74);
   });
 }

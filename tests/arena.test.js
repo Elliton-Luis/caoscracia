@@ -328,15 +328,16 @@ test('segunda chance evita uma única morte e Boleto de Sangue não aplica dano 
     _applyDamageEvent() {}, net: { broadcastEvent() {} },
     _hostKillPlayer(player) { player.alive = false; killed.push(player.id); },
   });
-  game._hostProcessHit(attacker.id, victim.id, 120, false, false, 'ak47');
+  game._hostProcessHit(attacker.id, victim.id, 160, false, false, 'ak47');
   assert.equal(victim.health, 1);
   assert.equal(attacker.health, 75.25);
-  game._hostProcessHit(attacker.id, victim.id, 120, false, false, 'ak47');
+  game._hostProcessHit(attacker.id, victim.id, 160, false, false, 'ak47');
   assert.deepEqual(killed, ['v']);
   assert.equal(attacker.health, 75);
 });
 
 test('munição infinita permite disparar sem consumir munição nem recarregar', () => {
+  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.infiniteAmmo).map((weapon) => weapon.id), ['chaos_laser']);
   for (const cfg of WEAPON_LIST.filter((weapon) => !weapon.melee)) {
     const weapon = new Weapon(cfg);
     weapon.ammo = 0;
@@ -353,7 +354,7 @@ test('munição infinita permite disparar sem consumir munição nem recarregar'
     }
     assert.equal(weapon.ammo, 0, cfg.id);
     weapon.setInfiniteAmmo(false);
-    assert.equal(weapon.hasInfiniteAmmo, false, cfg.id);
+    assert.equal(weapon.hasInfiniteAmmo, Boolean(cfg.infiniteAmmo), cfg.id);
   }
 });
 

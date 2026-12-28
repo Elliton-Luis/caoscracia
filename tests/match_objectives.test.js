@@ -499,7 +499,7 @@ test('comp. 8 e Nunca: nos outros modos o dano depois do fim continua como hoje'
     const { game } = createGame(t, { objective });
     game._hostEndMatch();
     game._hostProcessHit('a', 'b', 40, false, false, 'ak47');
-    assert.equal(game.players.get('b').health, 60, objective);
+    assert.equal(game.players.get('b').health, 70, objective);
   }
 });
 

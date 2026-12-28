@@ -544,7 +544,7 @@ test('comp. 17: tiro de aliado não dá dano, não conta e não quebra a proteç
   assert.equal(sentOf(host, MSG.DAMAGE).length, 0);
   assert.deepEqual([player(host, 'a').damageDealt || 0, player(host, 'a').kills, player(host, 'c').deaths], [0, 0, 0]);
   hit(host, 'a', 'b', 30);
-  assert.deepEqual(health(host, 'b'), [70]);
+  assert.deepEqual(health(host, 'b'), [77]);
 });
 
 test('comp. 17: aliado não recebe marca, cegueira nem levitação', async (t) => {
@@ -566,7 +566,7 @@ test('comp. 17: a corrente elétrica ignora o aliado ao escolher o próximo alvo
   place(host, 'c', 11, 0);
   place(host, 'd', 14, 0);
   host.game._hostResolveShotDamage('a', WEAPONS.arc_carbine, [{ hitPlayerId: 'b', distance: 10 }]);
-  assert.deepEqual(health(host, 'c', 'd'), [100, 78]);
+  assert.deepEqual(health(host, 'c', 'd'), [100, 83]);
 });
 
 test('comp. 17: golpe em aliado não dá dano, não cura com a Foice e não deixa ferimento', async (t) => {
@@ -699,7 +699,7 @@ test('comp. 18: o Boleto de Sangue ainda devolve dano a quem feriu um rival', as
   const host = await match(t);
   host.game._chaosEffects = { bloodDebt: true };
   hit(host, 'a', 'b', 40);
-  assert.deepEqual(health(host, 'a', 'b'), [90, 60]);
+  assert.deepEqual(health(host, 'a', 'b'), [92.5, 70]);
 });
 
 test('comp. 20: o corpo do aliado entra na mira como o de um rival', async (t) => {
@@ -719,7 +719,7 @@ test('comp. 20: o tiro perfurante atravessa o aliado com a mesma redução', asy
     { playerId: 'c', hitZone: 'body', distance: 5 }, { playerId: 'b', hitZone: 'body', distance: 6 },
   ] }]);
   const reduced = computeWeaponDamage(sniper, false, 6, 'body', 1, 'body');
-  assert.deepEqual(health(host, 'c', 'b'), [100, Math.max(0, 100 - reduced)]);
+  assert.deepEqual(health(host, 'c', 'b'), [100, Math.max(0, 100 - Math.round(reduced * 0.75))]);
 });
 
 test('decisão: cola, vento e sucção com dano 0 agem no aliado', async (t) => {
@@ -918,7 +918,7 @@ test('comp. 24 e Nunca: sala sem times não limita, não protege e não publica 
   assert.equal(host.game.teamState, null);
   assert.deepEqual([...host.game.players.values()].map((p) => p.teamId), [null, null, null, null, null]);
   hit(host, 'a', 'c', 30);
-  assert.equal(player(host, 'c').health, 70);
+  assert.equal(player(host, 'c').health, 77);
   host.game._hostEndMatch();
   assert.equal(lastSent(host, MSG.MATCH_END).teamResult, null);
   assert.equal(sentOf(host, 'team_state').length, 0);

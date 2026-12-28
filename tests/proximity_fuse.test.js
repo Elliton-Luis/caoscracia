@@ -315,9 +315,9 @@ test('valores: RPG voa a 75,6 e a cadência não muda', () => {
 
 test('valores: Escopeta, Shorty e Estilingue com o dano novo', () => {
   assert.equal(WEAPONS.shotgun.damage, 26);
-  assert.equal(WEAPONS.shotgun.summary, '8x26 dano · 6');
+  assert.equal(WEAPONS.shotgun.summary, '8x20 dano · 6');
   assert.equal(WEAPONS.shorty.damage, 29);
-  assert.equal(WEAPONS.shorty.summary, '2 tiros · 8x29 perto · Curta');
+  assert.equal(WEAPONS.shorty.summary, '2 tiros · 8x22 perto · Curta');
   assert.equal(WEAPONS.slingshot.damage, 68);
 });
 

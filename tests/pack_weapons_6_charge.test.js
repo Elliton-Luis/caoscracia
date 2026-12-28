@@ -34,11 +34,11 @@ for (const [role, id] of ROLES) {
     game.frames(RUSH, {}, () => assert.ok(game.body(id).z >= -3 + PLAYER.RADIUS - 0.02, `entrou: ${game.body(id).z}`));
   });
 
-  test(`T-56 comp. 8: a investida do ${role} para no rival, fere 40 uma vez e empurra`, async (t) => {
+  test(`T-56 comp. 8: a investida do ${role} para no rival, fere 30 uma vez e empurra`, async (t) => {
     const game = await ready(t, id);
     skill(game, id);
     game.frames(RUSH);
-    assert.equal(game.health(), 460);
+    assert.equal(game.health(), 470);
     assert.ok(game.body(id).z > -4, `passou do rival: ${game.body(id).z}`);
     game.frames(seconds(0.5));
     assert.ok(game.body(game.targetId).z < -4.5, `não empurrou: ${game.body(game.targetId).z}`);
@@ -49,7 +49,7 @@ for (const [role, id] of ROLES) {
     game.put('c', 0, -4);
     skill(game, id);
     game.frames(RUSH);
-    assert.equal(game.health(), 460);
+    assert.equal(game.health(), 470);
     assert.equal(game.health('c'), 500);
   });
 
@@ -60,11 +60,11 @@ for (const [role, id] of ROLES) {
     assert.equal(game.health(), 500);
   });
 
-  test(`T-56 tabela: o golpe de Escudo do ${role} tira 30`, async (t) => {
+  test(`T-56 tabela: o golpe de Escudo do ${role} tira 23`, async (t) => {
     const game = await ready(t, id, 1.8);
     game.aim(0, 1, -1.8);
     game.trigger();
-    assert.equal(game.health(), 470);
+    assert.equal(game.health(), 477);
   });
 
   test(`T-56 tabela: o ${role} só investe de novo depois de 6 s`, async (t) => {

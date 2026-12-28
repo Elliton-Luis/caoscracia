@@ -29,7 +29,7 @@ import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeI
 import { findStickyBlastPoint } from './sticky.js';
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
-import { admitLaserPulse, applyBeamPush, resolveLaserPulse } from './chaos_laser.js';
+import { admitLaserPulse, applyBeamPush, findFallCredit, forgetAuthor, forgetShoves, resolveLaserPulse } from './chaos_laser.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
@@ -753,6 +753,7 @@ export class Game {
     this.placed.clear();
     this.ropes.clear();
     this.laserBeams.clear();
+    this._beamShoves?.clear();
     clearBoomerangs(this);
     clearShieldCharges(this);
     this.world?.dispose?.();
@@ -2143,6 +2144,7 @@ export class Game {
       this._hostAmmo.delete(peerId);
       this.roulette.forget(peerId);
       this._hostLastShotTime.delete(peerId);
+      forgetAuthor(this, peerId);
       this._refreshScoreboard();
     }
 
@@ -3710,7 +3712,9 @@ export class Game {
       }
     }
     if (y > PLAYER.VOID_DEATH_Y) return;
-    this._hostKillPlayer(player, null, { cause: 'void' });
+    const credit = findFallCredit(this, player);
+    this._hostKillPlayer(player, credit?.attacker ?? null,
+      { cause: 'void', weaponId: credit?.weaponId, weaponName: credit?.weaponName }, { weaponId: credit?.weaponId });
   }
 
   _hostKillPlayer(victim, attacker, details, killSource = {}) {
@@ -3723,6 +3727,7 @@ export class Game {
     }
     this._hostAmmo.delete(victim.id);
     this.roulette.forget(victim.id);
+    forgetShoves(this, victim.id);
     const deathEvent = {
       type: MSG.DEATH,
       attackerId: attacker?.id ?? null,
@@ -3949,10 +3954,12 @@ export class Game {
       }
     }
 
-    const weaponName = fellIntoVoid ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
+    // Queda sem autor não tem arma; quem o raio jogou no vazio aparece como eliminação dele.
+    const anonymousFall = fellIntoVoid && !attacker;
+    const weaponName = anonymousFall ? '' : msg.weaponName || WEAPONS[msg.weaponId]?.name || 'Arma';
     const monsterName = msg.cause === 'hunter' ? HUNTER_NAME : msg.cause === 'crystal_boss' ? CRYSTAL_BOSS_NAME : null;
     const killerName = attacker?.name || monsterName || 'Jogador';
-    this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, fellIntoVoid,
+    this.ui.addKillFeed(killerName, victim.name, Boolean(msg.isHead), weaponName, anonymousFall,
       { killer: attacker?.teamId, victim: victim.teamId });
     this._refreshScoreboard();
 
@@ -3979,7 +3986,7 @@ export class Game {
         weaponName,
         msg.weaponId || '',
         Boolean(msg.isHead),
-        fellIntoVoid
+        anonymousFall
       );
       this.ui.setRoundWait?.(this.coup.active);
       this.audio.playDeath();
@@ -3991,6 +3998,7 @@ export class Game {
     if (!player) return;
 
     player.spawnAt(msg.spawn);
+    forgetShoves(this, player.id);
     if (player === this.localPlayer && this._isTestMode && !msg.practiceRetry) this.practiceChallenges?.resetCourse();
     player.practiceBot?.reset();
     player.setAlive(true);

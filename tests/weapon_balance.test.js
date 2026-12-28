@@ -43,37 +43,38 @@ test('T-25 decisão: os valores da Carabina, do Lança-Chamas e da Besta são os
   assert.equal(WEAPONS.flamethrower.damage, 12);
   assert.deepEqual(pick('crossbow', ['damage', 'headshotDamage', 'rpm', 'reloadTime']),
     { damage: 73, headshotDamage: 147, rpm: 70, reloadTime: 0.85 });
-  assert.match(WEAPONS.arc_carbine.summary, /34/);
+  assert.match(WEAPONS.arc_carbine.summary, /26/);
 });
 
-test('T-25 comp. 1: a Carabina elimina no terceiro tiro no corpo, de perto e no alcance máximo', async (t) => {
+test('T-25 comp. 1: a Carabina elimina no quarto tiro no corpo, de perto e no alcance máximo', async (t) => {
   for (const distance of [2, 85]) {
     const host = await spread(t);
     shoot(host, 'arc_carbine', 'b', { distance });
     shoot(host, 'arc_carbine', 'b', { distance });
-    assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [32, true], `${distance} m`);
+    shoot(host, 'arc_carbine', 'b', { distance });
+    assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [22, true], `${distance} m`);
     shoot(host, 'arc_carbine', 'b', { distance });
     assert.equal(player(host, 'b').alive, false, `${distance} m`);
   }
 });
 
-test('T-25 comp. 1: o raio salta para 2 inimigos com 22 e 14, e não para um terceiro', async (t) => {
+test('T-25 comp. 1: o raio salta para 2 inimigos com 17 e 11, e não para um terceiro', async (t) => {
   const host = await chainLine(t);
   shoot(host, 'arc_carbine', 'b');
-  assert.deepEqual(health(host, 'b', 'c', 'd', 'e'), [66, 78, 86, 100]);
+  assert.deepEqual(health(host, 'b', 'c', 'd', 'e'), [74, 83, 89, 100]);
 });
 
 test('T-25 comp. 1: o raio não atinge o aliado e segue para os inimigos', async (t) => {
   const host = await chainLine(t);
   for (const [id, teamId] of [['a', 0], ['c', 0], ['b', 1], ['d', 1], ['e', 1]]) player(host, id).teamId = teamId;
   shoot(host, 'arc_carbine', 'b');
-  assert.deepEqual(health(host, 'c', 'd', 'e'), [100, 78, 86]);
+  assert.deepEqual(health(host, 'c', 'd', 'e'), [100, 83, 89]);
 });
 
 test('T-25 comp. 2: a Besta elimina com 2 tiros no corpo de perto, e não com 1', async (t) => {
   const host = await spread(t);
   shoot(host, 'crossbow', 'b');
-  assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [27, true]);
+  assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [45, true]);
   shoot(host, 'crossbow', 'b');
   assert.equal(player(host, 'b').alive, false);
 });
@@ -86,10 +87,10 @@ test('T-25 comp. 2: a Besta elimina com 1 tiro na cabeça a qualquer distância'
   }
 });
 
-test('T-25 decisão: o Lança-Chamas tira 12 por acerto de perto', async (t) => {
+test('T-25 decisão: o Lança-Chamas tira 9 por acerto de perto', async (t) => {
   const host = await spread(t);
   shoot(host, 'flamethrower', 'b');
-  assert.equal(player(host, 'b').health, 88);
+  assert.equal(player(host, 'b').health, 91);
 });
 
 // O convidado b atira; o host aceita quando repassa o tiro.
@@ -254,49 +255,49 @@ test('T-26 comp. 1: o salto da Pistola de Plasma e a granada do Lança-Granadas 
 });
 
 const NEW_SUMMARIES = {
-  smg: '460 RPM · 11 dano · 30',
-  shotgun: '8x26 dano · 6',
-  sniper: '41 corpo · 119 HS até 22m (68 longe) · Lenta e pesada',
-  ak47: '390 RPM · 34 dano · 30',
+  smg: '460 RPM · 8 dano · 30',
+  shotgun: '8x20 dano · 6',
+  sniper: '31 corpo · 119 HS até 22m (51 longe) · Lenta e pesada',
+  ak47: '390 RPM · 26 dano · 30',
   mark_pistol: '10 tiros · Marca o rival por 8s através das paredes (+17 dano no próximo acerto)',
-  shorty: '2 tiros · 8x29 perto · Curta',
-  revolver: '6 balas · 59 corpo · 103 HS',
-  deagle: '7 balas · 54 corpo · 95 HS',
-  pistol9mm: '15 balas · 28 dano · Ágil',
-  uzi: '680 RPM · 32 balas · 14 dano',
-  chainsaw: 'Corte contínuo · 23/tick · Bateria 1.5x maior (Troque com [R])',
-  knife: '34 dano (113 costas) · Skill: Bote',
-  katana: '47 dano · 2.8m · Skill: Corte Relâmpago',
-  axe: '62 dano · 2.5m · Skill: Executor',
-  sledgehammer: '70 dano · 2.6m · Skill: Terremoto',
-  golden_sword: '45 dano · 2.7m · Skill: Estouro Dourado (79 a 40 em área)',
-  scythe: '51 dano (+10 cura) · Cooldown maior · Skill: Ceifa',
-  spear: '54 dano · 3.8m · Skill: Investida',
-  machete: '66 dano · 2.7m · Skill: Corte Brutal (86 dano)',
-  baseball_bat: '61 dano · 2.85m · Skill: Home Run (79 dano + arremesso)',
-  crowbar: '57 dano · 2.55m · Skill: Alavanca (executa <= 45 HP)',
-  brass_knuckles: '45 dano · Ágil · Skill: Gancho Nocaute (75 dano)',
-  spring_staff: '36 dano · Botão direito: arremessa longe ou impulsiona do chão',
-  flamethrower: 'Fogo contínuo em camadas · 12 de dano · 10.5m · 80',
-  grenade_launcher: 'Granada parabólica forte · 40 impacto direto + explosão · 6',
-  recursion_launcher: 'Bombas de Recursão (3 estágios) · 34 impacto direto · 2 cargas',
-  heavy_mortar: 'Quica infinito no chão até acertar rival ou parede · Explode perto do rival · Explosão enorme (125 dano) · 1 tiro',
-  railgun: 'Feixe perfurante · 57 corpo (113 HS em qualquer distância) · 4',
-  m4a1: '520 RPM · Silenciosa · 26 dano · 30',
-  throwing_knives: '38 de dano · Facas silenciosas e rápidas · 16 facas',
-  prism_pistol: 'O feixe rebate até 5 vezes · 36 de dano · 20 tiros',
-  burst_pistol: 'Dispara rajada rápida de 3 tiros por clique · 3×26 de dano',
-  flare_pistol: 'Dispara sinalizador que dá 52 de dano direto e cria chama no chão',
-  plasma_pistol: 'Raio perfurante de 41 de dano que ainda salta para 1 alvo próximo (+20)',
-  flash_pistol: 'Acertou um rival? Deixa ele cego por 3s (só se acertar!) · 16 dano',
-  levitate_pistol: 'Acertou um rival? Faz ele levitar lentamente para cima por 5s · 14 dano',
+  shorty: '2 tiros · 8x22 perto · Curta',
+  revolver: '6 balas · 44 corpo · 77 HS',
+  deagle: '7 balas · 41 corpo · 71 HS',
+  pistol9mm: '15 balas · 21 dano · Ágil',
+  uzi: '680 RPM · 32 balas · 11 dano',
+  chainsaw: 'Corte contínuo · 17/tick · Bateria 1.5x maior (Troque com [R])',
+  knife: '26 dano (113 costas) · Skill: Bote',
+  katana: '35 dano · 2.8m · Skill: Corte Relâmpago',
+  axe: '47 dano · 2.5m · Skill: Executor',
+  sledgehammer: '53 dano · 2.6m · Skill: Terremoto',
+  golden_sword: '34 dano · 2.7m · Skill: Estouro Dourado (59 a 30 em área)',
+  scythe: '38 dano (+10 cura) · Cooldown maior · Skill: Ceifa',
+  spear: '41 dano · 3.8m · Skill: Investida',
+  machete: '50 dano · 2.7m · Skill: Corte Brutal (65 dano)',
+  baseball_bat: '46 dano · 2.85m · Skill: Home Run (59 dano + arremesso)',
+  crowbar: '43 dano · 2.55m · Skill: Alavanca (executa <= 45 HP)',
+  brass_knuckles: '34 dano · Ágil · Skill: Gancho Nocaute (56 dano)',
+  spring_staff: '27 dano · Botão direito: arremessa longe ou impulsiona do chão',
+  flamethrower: 'Fogo contínuo em camadas · 9 de dano · 10.5m · 80',
+  grenade_launcher: 'Granada parabólica forte · 30 impacto direto + explosão · 6',
+  recursion_launcher: 'Bombas de Recursão (3 estágios) · 26 impacto direto · 2 cargas',
+  heavy_mortar: 'Quica infinito no chão até acertar rival ou parede · Explode perto do rival · Explosão enorme (94 dano) · 1 tiro',
+  railgun: 'Feixe perfurante · 43 corpo (113 HS em qualquer distância) · 4',
+  m4a1: '520 RPM · Silenciosa · 20 dano · 30',
+  throwing_knives: '29 de dano · Facas silenciosas e rápidas · 16 facas',
+  prism_pistol: 'O feixe rebate até 5 vezes · 27 de dano · 20 tiros',
+  burst_pistol: 'Dispara rajada rápida de 3 tiros por clique · 3×20 de dano',
+  flare_pistol: 'Dispara sinalizador que dá 39 de dano direto e cria chama no chão',
+  plasma_pistol: 'Raio perfurante de 31 de dano que ainda salta para 1 alvo próximo (+15)',
+  flash_pistol: 'Acertou um rival? Deixa ele cego por 3s (só se acertar!) · 12 dano',
+  levitate_pistol: 'Acertou um rival? Faz ele levitar lentamente para cima por 5s · 11 dano',
 };
 
 test('T-26 comp. 2: cada summary que cita um número mudado mostra o número novo', async (t) => {
   for (const [id, summary] of Object.entries(NEW_SUMMARIES)) {
     await t.test(id, () => assert.equal(WEAPONS[id].summary, summary));
   }
-  await t.test('crossbow', () => assert.match(WEAPONS.crossbow.summary, /73 corpo.*147 HS/));
+  await t.test('crossbow', () => assert.match(WEAPONS.crossbow.summary, /55 corpo.*110 HS/));
 });
 
 test('T-26 comp. 3: a Carabina atira sem parar com o gatilho preso, a cada 163,5 ms', () => {
@@ -330,11 +331,12 @@ test('T-26 comp. 6: a AK-47 abre mais que a SMG, a Uzi e a M4A1, com e sem mira'
   }
 });
 
-test('T-26 decisão: a AK-47 elimina no terceiro tiro no corpo de perto, e não no segundo', async (t) => {
+test('T-26 decisão: a AK-47 elimina no quarto tiro no corpo de perto, e não no terceiro', async (t) => {
   const host = await spread(t);
   shoot(host, 'ak47', 'b');
   shoot(host, 'ak47', 'b');
-  assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [32, true]);
+  shoot(host, 'ak47', 'b');
+  assert.deepEqual([player(host, 'b').health, player(host, 'b').alive], [22, true]);
   shoot(host, 'ak47', 'b');
   assert.equal(player(host, 'b').alive, false);
 });
@@ -347,22 +349,22 @@ test('T-26 comp. 7: a habilidade do Guarda-Chuva dá subida inicial de 14 m/s', 
   assert.deepEqual([player(host, 'a').vy, player(host, 'a').umbrellaOpen], [14, true]);
 });
 
-test('T-26: o ferimento do Cortador de Pizza tira 7 em cada um dos três pulsos', async (t) => {
+test('T-26: o ferimento do Cortador de Pizza tira 5 em cada um dos três pulsos', async (t) => {
   const host = await match(t);
   place(host, 'b', 0, 0);
   place(host, 'a', 0, -1.5);
   player(host, 'b').weaponId = 'pizza_cutter';
   host.game._handleIncomingMelee('b',
     { type: MSG.MELEE_ATTACK, weaponId: 'pizza_cutter', isSkill: true, hits: [{ victimId: 'a' }] });
-  assert.equal(player(host, 'a').health, 80, 'só o corte');
+  assert.equal(player(host, 'a').health, 85, 'só o corte');
   run(host, 500);
-  assert.equal(player(host, 'a').health, 73, '1º pulso');
+  assert.equal(player(host, 'a').health, 80, '1º pulso');
   run(host, 450);
-  assert.equal(player(host, 'a').health, 66, '2º pulso');
+  assert.equal(player(host, 'a').health, 75, '2º pulso');
   run(host, 450);
-  assert.equal(player(host, 'a').health, 59, '3º pulso');
+  assert.equal(player(host, 'a').health, 70, '3º pulso');
   run(host, 900);
-  assert.equal(player(host, 'a').health, 59, 'sem 4º pulso');
+  assert.equal(player(host, 'a').health, 70, 'sem 4º pulso');
 });
 
 const EFFECT_PROJECTILES = ['wind_launcher', 'gravity_launcher', 'glue_launcher', 'blink_launcher',
@@ -413,7 +415,7 @@ test('T-26 comp. 8: o projétil de efeito para na parede fina, sem acertar quem 
 test('T-26 Nunca: a Pistola Morteiro não muda em nenhum campo', () => {
   assert.deepEqual(WEAPONS.mortar_pistol, {
     id: 'mortar_pistol', slot: 49, name: 'Pistola Morteiro', shortName: 'MORTEIRO',
-    summary: '5 tiros · Pulo baixo · Explode no contato ou perto do rival · Alto dano no 1º ou último toque (96), menor no meio',
+    summary: '5 tiros · Pulo baixo · Explode no contato ou perto do rival · Alto dano no 1º ou último toque (72), menor no meio',
     tracerColor: 0xef4444, category: 'secondary', damage: 96, rpm: 62, pellets: 1, magSize: 5, reloadTime: 2,
     maxRange: 34, adsFov: 65, spread: 0.018, adsSpread: 0.005, automatic: false, moveSpeedMult: 1,
     recoilKick: 0.08, cameraKick: 0.036, soundProfile: 'grenade_launcher', noBulletHole: true, explosive: true,

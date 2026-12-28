@@ -14,7 +14,7 @@ function lasts(game) {
   game.shoot();
   assert.equal(game.health(), 100, 'o excesso do tiro que quebra passou');
   game.shoot();
-  assert.equal(game.health(), 66, 'aguentou mais que 200');
+  assert.equal(game.health(), 74, 'aguentou mais que 200');
 }
 
 for (const [role, id] of ROLES) {
@@ -29,7 +29,7 @@ for (const [role, id] of ROLES) {
       game.wait(time);
       game.heal();
       game.shoot();
-      assert.equal(game.health(), blocked ? 100 : 66);
+      assert.equal(game.health(), blocked ? 100 : 74);
     });
   }
 
@@ -67,7 +67,7 @@ for (const [role, id] of ROLES) {
     game.frames(20);
     assert.equal(own.game.weapon.config.id, 'riot_shield');
     game.shoot();
-    assert.equal(game.health(), 66);
+    assert.equal(game.health(), 74);
   });
 
   test(`T-56 comp. 7: o HUD de quem segura mostra o Escudo quebrado pelo ${role}`, async (t) => {
@@ -92,6 +92,6 @@ for (const [role, id] of ROLES) {
     game.host.game.roulette.pull = () => 'normal';
     game.frames(60);
     game.shoot();
-    assert.equal(game.health(), 60);
+    assert.equal(game.health(), 70);
   });
 }

@@ -13,7 +13,7 @@ export const ROCKET_IDS = ['missil', 'vento', 'cola'];
 const TOTAL = 106;
 
 // Dano no corpo a 3 m: AK-47, Sniper e os 8 chumbos da Escopeta.
-const DAMAGE = { 34: 'bala', 41: 'sniper', 208: 'chumbo', 0: 'confete' };
+const DAMAGE = { 26: 'bala', 31: 'sniper', 156: 'chumbo', 0: 'confete' };
 // Raio da explosão de cada projétil original.
 const ROCKET = { 4.5: 'missil', 6: 'vento', 3.8: 'cola' };
 

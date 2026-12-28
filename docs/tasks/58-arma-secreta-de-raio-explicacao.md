@@ -17,11 +17,15 @@ Não havia arma secreta nem raio contínuo. Quem digita `LASERCAOS` em "Entrar p
 - O Escudo de Choque, o Muro e a Bolha param o raio.
 - A palavra está no JavaScript do site. Quem ler o código a encontra.
 
-## Defeitos conhecidos neste commit
-O usuário pediu o push antes do fim dos testes.
-1. O host não conta as rampas na linha de visão: um jogo modificado pode empurrar alguém atrás de uma rampa.
-2. O raio mantido em quem está no ar pode jogar a pessoa por cima da borda do mapa. A morte no vazio não conta para quem atirou.
-3. Parte dos testes novos falha, e ainda não se sabe quais falhas são do teste. Os testes ficam fora deste commit até isso.
+## Correções depois da primeira publicação
+A arma saiu com dois defeitos conhecidos. Os dois foram corrigidos:
+- **Rampa:** `seesVictim` agora testa também `doesSegmentCrossRamp`. O host recusa um empurrão através de rampa.
+- **Borda e vazio:** `keepInsideArena`, em `src/physics.js`, prende quem o raio empurrou no limite do mapa, em qualquer altura. `findFallCredit` dá a eliminação ao último que empurrou, até 5 s antes da queda.
+- **Direção forjada:** `beamDirection` traz o ponto do acerto para dentro do corpo da vítima. Um ponto inventado não muda o empurrão.
+- **Pulsos juntos:** só o limite de 10 por segundo vale. Pulsos que o atraso da rede juntou não se perdem.
 
 ## Provas
-O build passou. No navegador, só com o host e bonecos, o feixe, o empurrão, o dano em quem está prensado e o código foram conferidos em fotos.
+Os testes `tests/chaos_laser*.test.js` usam o jogo real, no host e no convidado. As 44 falhas da primeira rodada eram do cenário de teste, e não da arma. A suíte completa passou na versão deste commit.
+
+## Sem prova
+Ninguém jogou uma partida real com ela, nem com atraso de rede. Com a mira para cima, o raio pode levar a vítima a mais de 50 m, e ela demora até 10 s para voltar ao chão.

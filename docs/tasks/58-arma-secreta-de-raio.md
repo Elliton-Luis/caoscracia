@@ -21,7 +21,14 @@ Pedido do usuário (2026-12-28): "adicione uma arma secreta, uma arma de raio in
 9. O empurrão funciona de host para convidado, de convidado para host e entre convidados. Com o atraso da rede, a vítima não treme.
 10. Troca de arma, morte, fim de partida e troca de mapa apagam o feixe e o som em todas as telas.
 
+11. **Borda do mapa:** quem o raio empurra não passa da borda da arena, em nenhuma altura. A borda acima da parede segura a pessoa e conta como encostar. Ela volta ao chão do mapa quando o raio para.
+12. **Queda no vazio:** se a pessoa cair num buraco ou no vazio até 5 s depois do último empurrão do raio, a eliminação conta para quem a empurrou, com o nome da arma. A morte sem empurrão recente continua sem autor. Se o autor saiu da partida, também.
+13. **Rampa:** uma rampa entre o atirador e a vítima tapa o raio, no host também.
+14. **Prensado:** quem está encostado não sobe pela parede com a mira quase na horizontal. Mira para cima ainda o sobe. Em cima de uma caixa, a caixa conta como chão.
+
 ## Nunca
+- Nunca um `hitPoint` forjado muda a direção do empurrão: ela aponta do olho do atirador para o corpo da vítima, com folga só do tamanho do corpo.
+- Nunca descartar pulsos honestos que chegam juntos por atraso da rede, dentro do limite de 10 por segundo.
 - Nunca mais de 10 pulsos por segundo vindos de um convidado, nem empurrão ou dano sem linha de visão do atirador até a vítima, conferida pelo host.
 - Nunca um jogador atravessar parede por causa do empurrão, nem a 34 m/s ou mais, nem num passo lento.
 - Nunca mudar o empurrão ou o dano das outras armas.

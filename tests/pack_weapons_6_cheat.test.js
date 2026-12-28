@@ -32,7 +32,7 @@ test('T-56 Nunca: o acerto de Bumerangue atrás da parede não vale', async (t) 
 
 test('T-56 Nunca: cinco pedidos de arremesso dão no máximo dois acertos', async (t) => {
   const game = await forge(t, 'boomerang', { times: 5 });
-  assert.equal(game.health('a'), 410);
+  assert.equal(game.health('a'), 432);
 });
 
 test('T-56 comp. 8 e Nunca: a investida forjada não fere quem está a 20 m', async (t) => {
@@ -47,7 +47,7 @@ test('T-56 comp. 8 e Nunca: a investida forjada não fere atrás da parede', asy
 
 test('T-56 comp. 8 e Nunca: a investida forjada fere no máximo um rival', async (t) => {
   const game = await forge(t, 'riot_shield', { distance: 2, victims: ['a', 'c'], setup: (g) => g.put('c', 0.6, -2) });
-  assert.ok(1000 - game.health('a') - game.health('c') <= 40, `${game.health('a')} e ${game.health('c')}`);
+  assert.ok(1000 - game.health('a') - game.health('c') <= 30, `${game.health('a')} e ${game.health('c')}`);
 });
 
 test('T-56 Nunca: o Escudo que só o convidado diz segurar não para o tiro', async (t) => {
@@ -56,7 +56,7 @@ test('T-56 Nunca: o Escudo que só o convidado diz segurar não para o tiro', as
   game.guest.game.players.get('b').yaw = Math.PI;
   game.host.game._onEventMessage('b', { type: MSG.WEAPON_EFFECT, kind: 'shield', targetId: 'b', weaponId: 'riot_shield' });
   game.trigger();
-  assert.equal(game.health('b'), 66);
+  assert.equal(game.health('b'), 74);
 });
 
 test('T-56 comp. 7 e Nunca: o convidado não conserta o próprio Escudo quebrado', async (t) => {
@@ -67,5 +67,5 @@ test('T-56 comp. 7 e Nunca: o convidado não conserta o próprio Escudo quebrado
   game.host.game._onEventMessage('b', { type: MSG.WEAPON_EFFECT, kind: 'shield_repair', targetId: 'b',
     weaponId: 'riot_shield', health: 200 });
   game.shoot();
-  assert.equal(game.health(), 66);
+  assert.equal(game.health(), 74);
 });

@@ -256,11 +256,11 @@ test('comp. 4 e 5: o Estouro Dourado tem 4,5 m, 79 de dano e 7 s de espera', () 
   assert.deepEqual([skill?.name, skill?.radius, skill?.damage, skill?.cooldown], ['Estouro Dourado', 4.5, 79, 7]);
 });
 
-test('comp. 3: o golpe comum tira 45 de um só, no host', async (t) => {
+test('comp. 3: o golpe comum tira 34 de um só, no host', async (t) => {
   const host = await arena(t);
   place(host, 'c', 0, -2);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [55]);
+  assert.deepEqual(health(host, 'c'), [66]);
 });
 
 // Cores das peças do modelo da arma na mão.
@@ -314,7 +314,7 @@ test('comp. 9: a espada aparece no arsenal do menu e no da partida, e não entra
 
 // ---- Poder: área e dano ----
 
-for (const [distance, damage] of [[0, 79], [1.8, 63.4], [3.6, 47.8], [4.5, 40]]) {
+for (const [distance, damage] of [[0, 59], [1.8, 47], [3.6, 36], [4.5, 30]]) {
   test(`comp. 4 e 8: a ${distance} m o host tira ${damage}, e ignora o valor do convidado`, async (t) => {
     const host = await arena(t);
     place(host, 'c', distance, 0);
@@ -329,7 +329,7 @@ test('comp. 4: o poder acerta todos os inimigos em volta, em qualquer direção'
   place(host, 'c', 0, -2);
   place(host, 'd', -2, 0);
   attack(host, ['a', 'c', 'd']);
-  for (const id of ['a', 'c', 'd']) near(lost(host, id), 61.7, id);
+  for (const id of ['a', 'c', 'd']) near(lost(host, id), 47, id);
 });
 
 for (const distance of [4.6, 4.8, 20]) {
@@ -348,14 +348,14 @@ test('comp. 6 adulterada: vítima atrás da parede não sofre dano', async (t) =
   host.game.world.getColliders = () => [wall(1.4, 1.6)];
   attack(host, ['c', 'd']);
   assert.deepEqual(health(host, 'c'), [100]);
-  near(lost(host, 'd'), 53, 'sem parede');
+  near(lost(host, 'd'), 40, 'sem parede');
 });
 
 test('Nunca adulterada: vítima repetida na lista sofre o dano uma vez', async (t) => {
   const host = await arena(t);
   place(host, 'c', 1.8, 0);
   attack(host, ['c', 'c', 'c']);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 test('comp. 6 adulterada: o poder não atinge aliados nem o próprio jogador', async (t) => {
@@ -375,7 +375,7 @@ test('comp. 5 e 6: só com aliado na área, o poder não acertou ninguém e a es
   place(host, 'c', -1.8, 0);
   wait(host, 2_000);
   attack(host, ['c']);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 test('comp. 6: na cabeça, o poder não elimina de uma vez', async (t) => {
@@ -383,7 +383,7 @@ test('comp. 6: na cabeça, o poder não elimina de uma vez', async (t) => {
   place(host, 'c', 1.8, 0);
   attack(host, [hitOn('c', { isHead: true })]);
   assert.equal(player(host, 'c').alive, true);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 // ---- Poder: espera e arma na mão ----
@@ -398,7 +398,7 @@ test('comp. 5 e 8 adulterada: a espera do host tem folga de 300 ms: recusa aos 6
   assert.deepEqual(health(host, 'c'), [100]);
   wait(host, 150);
   attack(host, ['c']);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 test('comp. 5: sem acertar ninguém, a espera no host cai para 2 s', async (t) => {
@@ -410,7 +410,7 @@ test('comp. 5: sem acertar ninguém, a espera no host cai para 2 s', async (t) =
   assert.deepEqual(health(host, 'c'), [100]);
   wait(host, 400);
   attack(host, ['c']);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 test('comp. 5 adulterada: uma lista só com alvo inválido conta como erro, e a espera é 2 s', async (t) => {
@@ -420,7 +420,7 @@ test('comp. 5 adulterada: uma lista só com alvo inválido conta como erro, e a 
   place(host, 'c', 1.8, 0);
   wait(host, 2_000);
   attack(host, ['c']);
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
 });
 
 for (const isSkill of [true, false]) {
@@ -449,7 +449,7 @@ test('Nunca adulterada: no golpe comum, a vítima repetida sofre o dano uma vez'
   const host = await arena(t);
   place(host, 'c', 0, -2);
   attack(host, ['c', 'c', 'c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [55]);
+  assert.deepEqual(health(host, 'c'), [66]);
 });
 
 test('comp. 6 adulterada: o golpe comum não atinge aliado', async (t) => {
@@ -465,10 +465,10 @@ test('comp. 3 e 8 adulterada: o host recusa o segundo golpe comum colado no prim
   attack(host, ['c'], { isSkill: false });
   wait(host, 100);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [55]);
+  assert.deepEqual(health(host, 'c'), [66]);
   wait(host, 760);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual(health(host, 'c'), [10]);
+  assert.deepEqual(health(host, 'c'), [32]);
 });
 
 // ---- Poder: host e convidado jogando ----
@@ -484,7 +484,7 @@ test('comp. 4 e 5: o host usa o poder, acerta atrás de si e espera 7 s', async 
   place(host, 'a', 0, 10);
   place(host, 'c', 0, 12);
   assert.equal(cast(host), 7);
-  near(lost(host, 'c'), 61.7);
+  near(lost(host, 'c'), 47);
   assert.deepEqual(health(host, 'a'), [100]);
 });
 
@@ -518,8 +518,8 @@ test('comp. 4 e 8: o convidado usa o poder e o host aplica o dano nas duas máqu
   const { host, guest, relay } = await guestCaster(t);
   assert.equal(cast(guest), 7);
   relay();
-  near(lost(host, 'c'), 63.4, 'host');
-  near(lost(guest, 'c'), 63.4, 'convidado');
+  near(lost(host, 'c'), 47, 'host');
+  near(lost(guest, 'c'), 47, 'convidado');
 });
 
 test('comp. 5: o convidado que não acerta ninguém espera 2 s', async (t) => {
@@ -538,7 +538,7 @@ function assertHostMissed(host, attackerId) {
   place(host, 'c', 0, 1.8);
   player(host, 'c').spawnProtectionTimer = 0;
   attack(host, ['c'], { attacker: attackerId });
-  near(lost(host, 'c'), 63.4, 'o poder volta em 2 s');
+  near(lost(host, 'c'), 47, 'o poder volta em 2 s');
 }
 
 for (const distance of [4.55, 4.7, 4.85]) {
@@ -598,7 +598,7 @@ test('comp. 5 e 8: se só o host vê o alvo na área, o convidado termina com os
   place(host, 'c', 0, 1.8);
   assert.equal(cast(guest), 2);
   relay();
-  near(lost(host, 'c'), 63.4);
+  near(lost(host, 'c'), 47);
   near(guestWait(guest) * 1000, 7_000, 'espera do convidado em ms');
 });
 
@@ -621,7 +621,7 @@ test('comp. 8: o host não repassa o golpe comum que recusa', async (t) => {
   assert.equal(swings(host), 1);
   wait(host, 100);
   attack(host, ['c'], { isSkill: false });
-  assert.deepEqual([swings(host), ...health(host, 'c')], [1, 55]);
+  assert.deepEqual([swings(host), ...health(host, 'c')], [1, 66]);
 });
 
 for (const isSkill of [true, false]) {

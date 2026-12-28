@@ -11,7 +11,7 @@ const full = (value, normal, label = '') => assert.ok(Math.abs(value / normal - 
 for (const [role, id] of ROLES) {
   test(`T-56 comp. 1 e 3: o rival do ${role} fica com metade do corpo e dos olhos, em todas as telas`, async (t) => {
     const game = await shrunk(t, id);
-    assert.equal(game.health(), 90);
+    assert.equal(game.health(), 92);
     for (const [peer, normal] of game.before) half(height(peer, game.targetId), normal, peer.id);
     half(eye(game.peerOf(game.targetId), game.targetId), 1.6, 'olhos');
   });
@@ -49,7 +49,7 @@ for (const [role, id] of ROLES) {
     game.frames(20);
     game.aim(0, 0.5, -6);
     game.trigger();
-    assert.equal(game.health(), 49);
+    assert.equal(game.health(), 61);
   });
 
   test(`T-56 comp. 3: o encolhido pelo ${role} soma com o Cabeção de Balão`, async (t) => {

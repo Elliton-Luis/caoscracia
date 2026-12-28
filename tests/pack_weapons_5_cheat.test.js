@@ -32,7 +32,7 @@ const unmoved = (game, distance) => {
 
 test('T-55 Nunca: o host aceita o acerto honesto do Arpão que o convidado manda', async (t) => {
   const game = await forge(t, 'harpoon', 10);
-  assert.equal(game.health('a'), 65);
+  assert.equal(game.health('a'), 74);
   assert.ok(game.body('a').z > -2.5, 'o controle não puxou');
 });
 

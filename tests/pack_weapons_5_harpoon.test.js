@@ -16,11 +16,11 @@ async function cast(t, id, distance) {
 
 for (const [role, id] of ROLES) {
   for (const distance of [10, 27]) {
-    test(`T-55 comp. 3: o Arpão do ${role} a ${distance} m fere 35 e puxa até 2 m em 0,8 s`, async (t) => {
+    test(`T-55 comp. 3: o Arpão do ${role} a ${distance} m fere 26 e puxa até 2 m em 0,8 s`, async (t) => {
       const game = await cast(t, id, distance);
       game.trigger();
       game.frames(PULL);
-      assert.equal(game.health(), 65);
+      assert.equal(game.health(), 74);
       const held = gap(game, game.targetId, id);
       assert.ok(held <= 2.3 && held > 0.3, `ficou a ${held} m`);
       assert.ok(Math.abs(game.body(id).z - 12) < 0.01, 'o atirador saiu do lugar');

@@ -22,7 +22,7 @@ async function table(t, { seed = 7, ...options } = {}) {
     assert.equal(inject(host, shotMessage('russian_roulette', 'c', extra), afterMs), true, 'recusado');
     if (!body('c').alive) return 'deadly';
     if (body('b').health === self - 50 && body('c').health === target) return 'treacherous';
-    assert.deepEqual([body('b').health, body('c').health], [self, target - 40]);
+    assert.deepEqual([body('b').health, body('c').health], [self, target - 30]);
     return 'normal';
   };
   return { host, fire, body };

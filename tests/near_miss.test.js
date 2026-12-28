@@ -163,7 +163,7 @@ test('T-27 comp. 8: o raspão do host tira o dano do corpo e vai na mensagem SHO
   host.game._performLocalShot();
   const [{ pellets }] = sentOf(host, MSG.SHOT);
   assert.deepEqual([pellets[0].hitPlayerId, pellets[0].hitZone, pellets[0].isHead], ['b', 'body', false]);
-  assert.equal(player(host, 'b').health, 27);
+  assert.equal(player(host, 'b').health, 45);
 });
 
 test('T-27 comp. 8: o convidado envia o pellet já com o acerto, e o host aplica o dano', async (t) => {
@@ -176,7 +176,7 @@ test('T-27 comp. 8: o convidado envia o pellet já com o acerto, e o host aplica
   const shot = guest.outbox.find((sent) => sent.msg.type === MSG.SHOT).msg;
   assert.equal(shot.pellets[0].hitPlayerId, 'b');
   host.game._onEventMessage('e', shot);
-  assert.equal(player(host, 'b').health, 27);
+  assert.equal(player(host, 'b').health, 45);
 });
 
 test('T-27 Nunca: outra arma não ganha raspão no jogo', async (t) => {

@@ -5,14 +5,14 @@ import { duel, inject, ROLES, shotMessage } from './pack_weapons_1_range.js';
 import { match, player } from './fake_party_game.js';
 
 for (const [role, id] of ROLES) {
-  test(`T-51 comp. 1: um clique do ${role} dá 3 tiros com 70 ms entre eles, e 81 de dano`, async (t) => {
+  test(`T-51 comp. 1: um clique do ${role} dá 3 tiros com 70 ms entre eles, e 60 de dano`, async (t) => {
     const { click, play, times, health, shooter } = await duel(t, id, 'famas');
     click();
     play(false, 40);
     assert.equal(times.length, 3);
     for (const gap of [times[1] - times[0], times[2] - times[1]]) assert.ok(gap >= 60 && gap <= 100, `${gap} ms`);
     assert.equal(shooter.game.weapon.ammo, 27);
-    assert.equal(health(), 100 - 81);
+    assert.equal(health(), 100 - 60);
   });
 
   test(`T-51 comp. 1: o ${role} que segura o gatilho dá só 3 tiros`, async (t) => {

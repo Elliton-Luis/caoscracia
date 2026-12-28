@@ -388,7 +388,7 @@ test('rede: não há dano nem morte em prep e em over', async (t) => {
   toLive(host);
   assert.equal(player(host, 'b').spawnProtectionTimer, 0, 'a proteção acaba no começo de live');
   hit(host, 'a', 'b', 30);
-  assert.deepEqual(health(host, 'b'), [70]);
+  assert.deepEqual(health(host, 'b'), [77]);
   kill(host, 'c', 'a');
   step(host);
   hit(host, 'b', 'd', 30);

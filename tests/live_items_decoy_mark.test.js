@@ -19,7 +19,7 @@ test('T-54 comp. 2: o dono anfitrião vê o rival marcado por 5 s, como na Pisto
   game.fireAt('b');
   assert.ok(game.marked('b') > 4000 && game.marked('b') <= 5000, `marca de ${game.marked('b')} ms`);
   assert.equal(marks(game).length, 0, 'a marca saiu do anfitrião');
-  assert.equal(ownerHit(game), 27);
+  assert.equal(ownerHit(game), 25);
 });
 
 test('T-54 comp. 2: com um convidado como dono, só ele recebe a marca', async (t) => {
@@ -37,7 +37,7 @@ test('T-54 comp. 2: a marca acaba depois de 5 s', async (t) => {
   assert.ok(game.marked('b') > 0);
   game.wait(5);
   assert.equal(game.marked('b'), 0);
-  assert.equal(ownerHit(game), 10);
+  assert.equal(ownerHit(game), 8);
 });
 
 for (const [kind, slot, weapon, distance] of [['golpe', 'melee', 'knife', 1.5], ['projétil', 'primary', 'bazooka', 7]]) {
@@ -62,7 +62,7 @@ test('T-54 comp. 2: a bazuca que explode no chão a 2,5 m do Boneco não marca o
   const distance = Math.hypot(boom.point.x - point.x, boom.point.z - point.z);
   assert.ok(distance > 2 && distance < 3, `explodiu a ${distance} m`);
   assert.equal(game.marked('b'), 0);
-  assert.equal(ownerHit(game), 10);
+  assert.equal(ownerHit(game), 8);
 });
 
 test('T-54 comp. 2: o dono não fere o próprio Boneco', async (t) => {

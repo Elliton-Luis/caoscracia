@@ -7,13 +7,13 @@ import { arena, ROLES, seconds } from './pack_weapons_5_range.js';
 const fire = (game, z = -20) => { game.aim(0, 1.6, z); game.trigger(); };
 
 for (const [role, id] of ROLES) {
-  test(`T-55 comp. 1: o disco do ${role} atravessa os dois rivais da linha e fere 45 em cada`, async (t) => {
+  test(`T-55 comp. 1: o disco do ${role} atravessa os dois rivais da linha e fere 34 em cada`, async (t) => {
     const game = await arena(t, id, 'saw_launcher');
     game.put('c', 0, -10);
     fire(game);
     game.frames(seconds(0.6));
-    assert.equal(game.health(), 55);
-    assert.equal(game.health('c'), 55);
+    assert.equal(game.health(), 66);
+    assert.equal(game.health('c'), 66);
     assert.equal(game.discs().length, 1);
     assert.equal(game.health(id), 100, 'feriu o dono');
   });
@@ -44,7 +44,7 @@ for (const [role, id] of ROLES) {
     });
     assert.equal(flips, 4);
     assert.equal(game.discs().length, 0);
-    assert.equal(game.health(), 500 - 5 * 45);
+    assert.equal(game.health(), 500 - 5 * 34);
     assert.equal(game.health(id), 100, 'o disco voltou e feriu o dono');
   });
 
@@ -83,7 +83,7 @@ for (const [role, id] of ROLES) {
     fire(game);
     game.frames(seconds(0.6));
     assert.equal(game.health(), 100);
-    assert.equal(game.health('c'), 55);
+    assert.equal(game.health('c'), 66);
   });
 
   test(`T-55 comp. 2: o rival do ${role} destrói o disco com um tiro`, async (t) => {

@@ -14,8 +14,8 @@ async function archer(t) {
   };
 }
 
-for (const [charge, damage] of [[0, 22], [0.5, 55], [1, 88], [5, 88], [-1, 22], [NaN, 22], [Infinity, 22],
-  ['1', 22], [null, 22], [undefined, 22]]) {
+for (const [charge, damage] of [[0, 17], [0.5, 41], [1, 66], [5, 66], [-1, 17], [NaN, 17], [Infinity, 17],
+  ['1', 17], [null, 17], [undefined, 17]]) {
   test(`T-51 comp. 6: o 1º tiro com charge ${String(charge)} dá ${damage} de dano`, async (t) => {
     const fire = await archer(t);
     assert.equal(fire(charge), damage);
@@ -36,7 +36,7 @@ for (const [charge, range] of [[0, 30], [0.5, 75], [1, 120]]) {
 
 test('T-51 Nunca o convidado escolhe o dano: campos extras na mensagem não mudam o dano', async (t) => {
   const fire = await archer(t);
-  assert.equal(fire(0, 0, { damage: 999 }), 22);
+  assert.equal(fire(0, 0, { damage: 999 }), 17);
 });
 
 test('T-51 comp. 6 e Nunca carga falsa: 600 ms depois do tiro a carga cheia não é aceita', async (t) => {
@@ -44,11 +44,11 @@ test('T-51 comp. 6 e Nunca carga falsa: 600 ms depois do tiro a carga cheia não
   fire(1);
   // 600 ms com 25% de folga não chegam a 0,9 s de carga.
   const damage = fire(1, 600);
-  assert.ok(damage < 88 && damage <= 81, `${damage}`);
+  assert.ok(damage < 66 && damage <= 61, `${damage}`);
 });
 
 test('T-51 comp. 6: com 1,5 s desde o último tiro o host aceita a carga cheia', async (t) => {
   const fire = await archer(t);
   fire(1);
-  assert.equal(fire(1, 1500), 88);
+  assert.equal(fire(1, 1500), 66);
 });

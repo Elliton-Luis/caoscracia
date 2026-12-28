@@ -81,9 +81,23 @@ export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], 
   for (let i = 0; i < steps; i++) {
     integrateBody(state, input, colliders, dt / steps, cfg, ramps, surfaceOpts);
     landImpact = Math.max(landImpact, state.landImpact);
+    keepInsideArena(state, cfg.RADIUS, surfaceOpts?.arenaHalfSize);
   }
   state.landImpact = landImpact;
   if (state.grounded && Math.hypot(state.vx, state.vz) < PUSH_SETTLED_SPEED) state.beamPushed = false;
+}
+
+// A borda da arena segura o empurrado em qualquer altura, também acima da parede.
+function keepInsideArena(state, radius, half) {
+  if (!half) return;
+  const limit = half - radius;
+  for (const axis of ['x', 'z']) {
+    // Quem já está além da parede não é puxado de volta.
+    if (Math.abs(state[axis]) <= limit || Math.abs(state[axis]) > half + radius) continue;
+    const side = Math.sign(state[axis]);
+    state[axis] = side * limit;
+    if (state[`v${axis}`] * side > 0) state[`v${axis}`] = 0;
+  }
 }
 
 function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {

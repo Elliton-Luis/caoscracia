@@ -29,4 +29,4 @@ Só o host aplica a escala. Um convidado não a evita.
 
 ## Sem prova
 O equilíbrio em partida real. O número pode mudar depois do teste do usuário.
-A suíte completa não rodou neste commit: o usuário pediu o push antes. Testes antigos com o dano de antes ainda falham e serão atualizados.
+No primeiro commit a suíte completa não rodou, porque o usuário pediu o push antes. Depois, 28 arquivos de testes antigos receberam o dano novo.

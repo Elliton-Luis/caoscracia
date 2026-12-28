@@ -14,8 +14,8 @@ async function behind(t, id, walls = [[-5.5, -5]]) {
 }
 
 for (const [role, id] of ROLES) {
-  // Dano = 30 + 85 x carga.
-  for (const [frames, damage] of [[1, 31], [45, 73], [FULL, 115]]) {
+  // Dano = 75% de 30 + 85 x carga.
+  for (const [frames, damage] of [[1, 23], [45, 55], [FULL, 86]]) {
     test(`T-55 comp. 6: o ${role} que segura ${frames} quadros com o Gauss fere ${damage}`, async (t) => {
       const game = await arena(t, id, 'gauss');
       game.heal(500);
@@ -32,7 +32,7 @@ for (const [role, id] of ROLES) {
     game.heal(500);
     game.aim(0, 1.7, -6);
     game.charge(FULL);
-    near(500 - game.health(), 149.5, 1.5);
+    near(500 - game.health(), 113, 1.5);
   });
 
   for (const [frames, hurt] of [[38, false], [52, true]]) {
@@ -44,7 +44,7 @@ for (const [role, id] of ROLES) {
     });
   }
 
-  for (const [depth, damage] of [[0.3, 69], [1.2, 69], [1.35, 0]]) {
+  for (const [depth, damage] of [[0.3, 52], [1.2, 52], [1.35, 0]]) {
     test(`T-55 comp. 6: o Gauss cheio do ${role} dá ${damage} através de ${depth} m`, async (t) => {
       const game = await behind(t, id, [[-5 - depth, -5]]);
       game.charge(FULL);

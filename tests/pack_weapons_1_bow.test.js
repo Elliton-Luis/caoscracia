@@ -12,8 +12,8 @@ function shoot(game, frames) {
 const near = (value, expected, slack = 4) => assert.ok(Math.abs(value - expected) <= slack, `${value}, esperado ${expected}`);
 
 for (const [role, id] of ROLES) {
-  // [quadros, carga esperada, dano esperado]: dano = 22 + 66 x carga.
-  for (const [frames, charge, damage] of [[1, 0.02, 23], [29, 0.5, 55], [58, 1, 88], [160, 1, 88]]) {
+  // [quadros, carga esperada, dano esperado]: dano = 75% de 22 + 66 x carga.
+  for (const [frames, charge, damage] of [[1, 0.02, 17], [29, 0.5, 41], [58, 1, 66], [160, 1, 66]]) {
     test(`T-51 comp. 4 e 6: o ${role} que segura ${frames} quadros atira com carga ${charge}`, async (t) => {
       const game = await duel(t, id, 'compound_bow');
       game.play(true, frames);
@@ -59,13 +59,13 @@ for (const [role, id] of ROLES) {
     near(game.shots()[1].charge, 0.33, 0.15);
   });
 
-  test(`T-51 comp. 4 e 6: o 2º tiro com carga cheia do ${role} também dá 88`, async (t) => {
+  test(`T-51 comp. 4 e 6: o 2º tiro com carga cheia do ${role} também dá 66`, async (t) => {
     const game = await duel(t, id, 'compound_bow');
     shoot(game, 60);
     game.play(false, 40);
     game.heal();
     shoot(game, 60);
     assert.equal(game.times.length, 2);
-    near(100 - game.health(), 88, 1);
+    near(100 - game.health(), 66, 1);
   });
 }
