@@ -98,7 +98,9 @@ export class Weapon {
     if (this._pairElapsed !== null) this._pairElapsed += dt;
 
     if (this.fireCooldown > 0) {
-      this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+      const left = this.fireCooldown - dt;
+      // Sem a folga, a sobra de ponto flutuante atrasa cada pulso do raio em um quadro.
+      this.fireCooldown = left > (this.config.laser ? 1e-9 : 0) ? left : 0;
     }
 
     if (this.reloading) {
@@ -140,7 +142,7 @@ export class Weapon {
   }
 
   get hasInfiniteAmmo() {
-    return this.infiniteAmmo;
+    return this.infiniteAmmo || Boolean(this.config.infiniteAmmo);
   }
 
   get remainingAmmo() {

@@ -2,6 +2,7 @@
 // Inclui cache de valores para evitar atualizações redundantes de DOM.
 
 import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, SKINS, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
+import { isHiddenWeapon, isSecretWeaponCode, SECRET_UNLOCKED_MESSAGE } from './secret_weapon.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { createRoomInviteUrl, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
@@ -259,9 +260,11 @@ export class UI {
     this.selectedSkin = saved.skinId || 'urbano';
     this.selectedAppearance = normalizeAppearance(saved.appearance);
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
-    this.selectedWeapon = WEAPON_CATEGORIES.primary.includes(saved.weaponId) ? saved.weaponId : 'ak47';
+    this.secretUnlocked = saved.secretWeaponUnlocked === true;
+    const isPrimary = (id) => WEAPON_CATEGORIES.primary.includes(id) && !isHiddenWeapon(id, this.secretUnlocked);
+    this.selectedWeapon = isPrimary(saved.weaponId) ? saved.weaponId : 'ak47';
     this.selectedLoadout = {
-      primary: WEAPON_CATEGORIES.primary.includes(saved.loadout?.primary) ? saved.loadout.primary : this.selectedWeapon,
+      primary: isPrimary(saved.loadout?.primary) ? saved.loadout.primary : this.selectedWeapon,
       secondary: WEAPON_CATEGORIES.secondary.includes(saved.loadout?.secondary) ? saved.loadout.secondary : 'pistol9mm',
       melee: WEAPON_CATEGORIES.melee.includes(saved.loadout?.melee) ? saved.loadout.melee : 'knife',
     };
@@ -373,6 +376,7 @@ export class UI {
         weaponId: this.selectedLoadout.primary,
         loadout: { ...this.selectedLoadout },
         utilities: [...this.selectedUtilities],
+        secretWeaponUnlocked: this.secretUnlocked,
         matchDurationMin: this.matchDurationMin,
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
         roomMode: this.getRoomMode(),
@@ -455,10 +459,10 @@ export class UI {
     const currentId = this.selectedLoadout[cat];
     for (const id of (WEAPON_CATEGORIES[cat] || [])) {
       const w = WEAPONS[id];
-      if (!w) continue;
+      if (!w || isHiddenWeapon(id, this.secretUnlocked)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `hub-card${currentId === id ? ' selected' : ''}`;
+      btn.className = `hub-card${currentId === id ? ' selected' : ''}${w.secret ? ' secret' : ''}`;
       btn.dataset.startWeapon = id;
 
       const img = document.createElement('img');
@@ -706,6 +710,15 @@ export class UI {
     this.el.customizeOverlay?.classList.add('hidden');
     this.el.menuScreen?.classList.remove('hidden');
     if (this._onCustomizeToggle) this._onCustomizeToggle(false, this.selectedAppearance);
+  }
+
+  unlockSecretWeapon() {
+    this.secretUnlocked = true;
+    this._saveProfile();
+    this.el.roomCodeInput.value = '';
+    this.setMenuBusy(false, SECRET_UNLOCKED_MESSAGE);
+    this._renderWeaponSelectGrid();
+    this.renderHubWeapons();
   }
 
   joinRoom(code) {
@@ -979,7 +992,11 @@ export class UI {
       }
     });
 
-    const joinTypedCode = () => this.joinRoom(this.el.roomCodeInput.value.trim().toUpperCase());
+    const joinTypedCode = () => {
+      const typed = this.el.roomCodeInput.value.trim().toUpperCase();
+      if (isSecretWeaponCode(typed)) this.unlockSecretWeapon();
+      else this.joinRoom(typed);
+    };
     this.el.btnJoin.addEventListener('click', joinTypedCode);
     this.el.roomCodeInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') joinTypedCode();
@@ -1266,10 +1283,10 @@ export class UI {
 
     for (const id of ids) {
       const cfg = WEAPONS[id];
-      if (!cfg) continue;
+      if (!cfg || isHiddenWeapon(id, this.secretUnlocked)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '');
+      btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '') + (cfg.secret ? ' secret' : '');
       btn.dataset.hubWeapon = id;
       btn.dataset.hubCat = cat;
       const banned = this._bannedWeapons?.has(id);

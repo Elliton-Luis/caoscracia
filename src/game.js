@@ -29,6 +29,8 @@ import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeI
 import { findStickyBlastPoint } from './sticky.js';
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
+import { admitLaserPulse, applyBeamPush, resolveLaserPulse } from './chaos_laser.js';
+import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
 import {
@@ -706,6 +708,11 @@ export class Game {
     return this._ropes;
   }
 
+  get laserBeams() {
+    this._laserBeams ??= new LaserBeams(this);
+    return this._laserBeams;
+  }
+
   get chargeHum() {
     this._chargeHum ??= new ChargeHum(this.audio);
     return this._chargeHum;
@@ -745,6 +752,7 @@ export class Game {
     this._setSceneVisible(false);
     this.placed.clear();
     this.ropes.clear();
+    this.laserBeams.clear();
     clearBoomerangs(this);
     clearShieldCharges(this);
     this.world?.dispose?.();
@@ -2649,6 +2657,7 @@ export class Game {
   _hostValidateAmmoAndCadence(shooterId, weaponCfg) {
     if (cannotAttack(this.players.get(shooterId), this._gameTimeMs)) return false;
     if (!this._allowsChaosWeapon(weaponCfg.id, shooterId)) return false;
+    if (weaponCfg.laser) return admitLaserPulse(this, shooterId);
     const now = this._gameTimeMs;
     const last = this._hostLastShotTime.get(shooterId) ?? -Infinity;
     const baseInterval = (60 / (weaponCfg.rpm * maxFireRateBoost(weaponCfg))) * 750;
@@ -2720,7 +2729,8 @@ export class Game {
 
     const pellets = this._admitShotPellets(msg.pellets, weaponCfg);
     const sparkPerPellet = weaponCfg.pellets > 1 ? 1 : 3;
-    for (const p of pellets) {
+    // O raio é desenhado por chaos_laser_view.js, sem rastro nem faísca por pulso.
+    for (const p of weaponCfg.laser ? [] : pellets) {
       if (weaponCfg.isFlamethrower) {
         this.world.addFlameStream(msg.origin, p.hitPoint);
       } else {
@@ -3205,7 +3215,7 @@ export class Game {
     this._hostProcessHit(shooterId, shooterId, cfg.roulette.selfDamage, false, true, cfg.id, TREACHEROUS_BULLET_NAME);
   }
 
-  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth }) {
+  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth, direction, pinned }) {
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
     if (removed) {
       for (const { id, group, point } of removed) {
@@ -3223,6 +3233,12 @@ export class Game {
     }
     const p = this.players.get(targetId);
     if (!p?.alive) return;
+    if (kind === 'beam_push') {
+      this.party.shoved(p.id);
+      // Só a máquina que move o corpo aplica o empurrão: a vítima não treme com o atraso.
+      if (p === this.localPlayer || p.isDummy) applyBeamPush(p, direction, pinned);
+      return;
+    }
     if (kind === 'shield') {
       applyShieldHit(this, p, { shieldHealth, durationMs, weaponId });
       return;
@@ -3340,6 +3356,8 @@ export class Game {
 
     this._hostShootUtilities(shooterId, weaponCfg, pellets, origin);
     shootItems(this.placed, shooterId, weaponCfg, pellets, (distance) => computeWeaponDamage(weaponCfg, false, distance));
+    // Jogadores levam a regra do raio; o que sobra são os chefes, com o dano comum.
+    if (weaponCfg.laser) pellets = resolveLaserPulse(this, shooterId, weaponCfg, pellets);
 
     const damageByVictim = new Map();
     const headByVictim = new Map();
@@ -3457,7 +3475,7 @@ export class Game {
     }
 
     // Regra Balas Explosivas: cada impacto causa mini-explosão com dano em área!
-    if (this._chaosEffects.explosiveShots && !weaponCfg.isFlamethrower && pellets.length > 0) {
+    if (this._chaosEffects.explosiveShots && !weaponCfg.isFlamethrower && !weaponCfg.laser && pellets.length > 0) {
       const pt = pellets[0].hitPoint;
       if (pt) {
         const radius = 2.8;
@@ -3923,7 +3941,7 @@ export class Game {
       if (this._chaosEffects.randomWeaponOnKill && !this._chaosEffects.forcedWeapon && this.localPlayer?.alive) {
         const pool = WEAPON_LIST
           .map((w) => w.id)
-          .filter((id) => id !== this.weapon.config.id && !this._bannedWeapons.has(id));
+          .filter((id) => id !== this.weapon.config.id && !WEAPONS[id].secret && !this._bannedWeapons.has(id));
         if (pool.length > 0) {
           const nextId = pool[Math.floor(Math.random() * pool.length)];
           this._switchLocalWeapon(nextId);
@@ -4142,6 +4160,7 @@ export class Game {
       }
       this.audio.updateHurricane(this.inMatch ? this.world.hurricane : null, this.camera.position, frameDt);
       this.chargeHum.update(this.inMatch ? this.players.values() : [], frameDt);
+      this.laserBeams.update(frameDt);
       this._syncTeamViews();
       if (this.inMatch) this.renderer.render(this.scene, this.camera);
 
@@ -4432,6 +4451,7 @@ export class Game {
       }
       const fireResult = this.weapon.tryFire(moveInput.fire);
       local.charging = this.weapon.charger.level !== null;
+      local.beaming = Boolean(this.weapon.config.laser && moveInput.fire);
       if (fireResult.fired) {
         if (this.weapon.config.isThrowingKnife) {
           local.knifeThrowStarted = this._gameTimeMs;
@@ -6046,6 +6066,7 @@ export class Game {
   }
 
   _drawShotImpacts(from, pellets, cfg) {
+    if (cfg.laser) return;
     const sparkPerPellet = cfg.pellets > 1 ? 1 : 3;
     for (const p of pellets) {
       if (cfg.isFlamethrower) {
@@ -6157,6 +6178,7 @@ export class Game {
         p.umbrellaOpen = p.alive && p.weaponId === 'spring_umbrella' && sampled.umbrellaOpen;
         p.isAiming = Boolean(sampled.aiming);
         p.charging = Boolean(sampled.charging);
+        p.beaming = Boolean(sampled.beaming);
       }
       p.setGlueVisual(p.alive && p.gluedUntil > this._gameTimeMs);
       this._updateBlink(p);

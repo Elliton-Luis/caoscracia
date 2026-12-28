@@ -47,4 +47,16 @@ export const PACK_WEAPON_ART_2 = {
     // Luneta curta
     p(16, 6, 18, 5, '#0f172a'); p(34, 7, 2, 3, '#22d3ee'); p(20, 11, 3, 2, '#1f2937'); p(29, 11, 3, 2, '#1f2937');
   },
+  chaos_laser: (p) => {
+    // Coronha branca e roxa, punho e reator redondo do Caos
+    p(1, 13, 4, 13, '#1e1b4b'); p(5, 14, 11, 10, '#e2e8f0'); p(5, 14, 11, 2, '#ffffff'); p(8, 18, 6, 3, '#7c3aed');
+    p(17, 23, 6, 10, '#1e1b4b'); p(23, 25, 5, 2, '#64748b');
+    p(15, 11, 24, 13, '#4c1d95'); p(17, 11, 20, 2, '#a78bfa');
+    p(22, 8, 10, 19, '#1e1b4b'); p(24, 10, 6, 15, '#f0abfc'); p(25, 14, 4, 7, '#ffffff');
+    // Antenas, cano com anéis e lente
+    p(18, 5, 3, 6, '#22d3ee'); p(33, 6, 3, 5, '#22d3ee'); p(18, 4, 3, 2, '#ffffff');
+    p(39, 15, 18, 6, '#94a3b8'); p(39, 15, 18, 2, '#e2e8f0');
+    for (let x = 41; x <= 53; x += 6) { p(x, 11, 3, 14, '#d946ef'); p(x, 11, 3, 2, '#f5d0fe'); }
+    p(57, 12, 4, 12, '#1e1b4b'); p(60, 14, 4, 8, '#22d3ee'); p(62, 16, 2, 4, '#ffffff');
+  },
 };

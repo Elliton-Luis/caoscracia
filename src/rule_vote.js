@@ -1,4 +1,4 @@
-import { WEAPON_CATEGORIES } from './config.js';
+import { WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { EXTRA_CHAOS_RULES } from './extra_chaos.js';
 
 // Regras de caos e votação autoritativa. O relógio é passado pelo jogo.
@@ -244,7 +244,7 @@ export class RuleVoteRound {
 
   banCandidates() {
     return Object.values(WEAPON_CATEGORIES).flatMap((ids) => {
-      const available = ids.filter((id) => !this.bannedWeapons.includes(id));
+      const available = ids.filter((id) => !WEAPONS[id].secret && !this.bannedWeapons.includes(id));
       return available.length > 1 ? available : [];
     });
   }

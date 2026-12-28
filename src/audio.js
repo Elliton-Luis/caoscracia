@@ -228,7 +228,8 @@ export class AudioEngine {
   }
 
   playShoot(isLocal = true, profile = 'smg', sourcePos = null) {
-    if (!this.sfxEnabled) return;
+    // O raio tem som contínuo próprio (laser_hum.js), não um estouro por pulso.
+    if (!this.sfxEnabled || profile === 'laser') return;
     if (!isLocal && sourcePos) {
       const refDist = profile === 'silenced' ? 3 : (profile === 'sniper' || profile === 'rocket' || profile === 'railgun') ? 10 : 6;
       const maxDist = profile === 'silenced' ? 38 : (profile === 'sniper' || profile === 'rocket' || profile === 'railgun') ? 115 : 85;

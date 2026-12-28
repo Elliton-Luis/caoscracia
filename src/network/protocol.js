@@ -113,6 +113,7 @@ export function createStateMessage(playerId, snap) {
     umbrellaOpen: Boolean(snap.umbrellaOpen),
     aiming: Boolean(snap.aiming),
     charging: Boolean(snap.charging),
+    beaming: Boolean(snap.beaming),
   };
 }
 

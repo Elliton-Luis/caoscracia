@@ -1060,6 +1060,7 @@ export class Player {
   setWeaponModel(weaponId) {
     if (weaponId !== 'spring_umbrella') this.umbrellaOpen = false;
     this.weaponId = weaponId;
+    this.beaming = false;
     this.knifeThrowStarted = null;
     this.knifeThrowRelease = null;
 
@@ -1606,6 +1607,7 @@ export class Player {
       umbrellaOpen: this.umbrellaOpen,
       aiming: Boolean(this.isAiming),
       charging: Boolean(this.charging),
+      beaming: Boolean(this.beaming),
     };
   }
 }

@@ -67,7 +67,26 @@ export function getRampHeightAt(ramp, x, z) {
   return ramp.yLow + (ramp.yHigh - ramp.yLow) * t;
 }
 
+const PUSH_SETTLED_SPEED = 12;
+
 export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], surfaceOpts = null) {
+  if (!state.beamPushed) {
+    integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts);
+    return;
+  }
+  // Empurrado pelo raio: passos curtos para o corpo não pular uma parede.
+  const travel = Math.max(Math.hypot(state.vx, state.vz), Math.abs(state.vy)) * dt;
+  const steps = Math.max(1, Math.ceil(travel / (cfg.RADIUS * 0.5)));
+  let landImpact = 0;
+  for (let i = 0; i < steps; i++) {
+    integrateBody(state, input, colliders, dt / steps, cfg, ramps, surfaceOpts);
+    landImpact = Math.max(landImpact, state.landImpact);
+  }
+  state.landImpact = landImpact;
+  if (state.grounded && Math.hypot(state.vx, state.vz) < PUSH_SETTLED_SPEED) state.beamPushed = false;
+}
+
+function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
   const radius = cfg.RADIUS;
   const height = cfg.HEIGHT;
   const inWater = isInWater(state, surfaceOpts?.waterZones);
