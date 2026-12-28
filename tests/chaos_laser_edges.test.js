@@ -19,6 +19,7 @@ async function atEdge(t, id, z) {
 for (const [role, id] of ROLES) {
   test(`T-58 comp. 11: o raio do ${role} não joga o rival por cima da borda, e ele volta ao chão do mapa`, async (t) => {
     const game = await atEdge(t, id, -27);
+    game.heal(5000);
     let farthest = 0;
     let highest = 0;
     hold(game, seconds(1), { follow: true, each: () => {
@@ -27,6 +28,7 @@ for (const [role, id] of ROLES) {
       highest = Math.max(highest, rival.y);
     } });
     assert.ok(farthest < -29 && highest > 7, `controle: não chegou à borda acima do muro (${farthest}, ${highest})`);
+    assert.ok(highest <= 45, `subiu ${highest} m`);
     assert.ok(farthest >= EDGE, `passou da borda: ${farthest}`);
     // Pode ter subido muito: dá tempo de cair.
     game.frames(seconds(10));
@@ -35,7 +37,7 @@ for (const [role, id] of ROLES) {
   });
 
   for (const [name, z, health] of [['na borda, acima do muro', EDGE + RADIUS + 0.05, 100 - PULSE],
-    ['a 3 m da borda', EDGE + 3, 100]]) {
+    ['a 2 m da borda, sem voar 3 m até ela,', EDGE + 2, 100]]) {
     test(`T-58 comp. 11: o rival ${name} leva o raio do ${role} e fica com ${health}`, async (t) => {
       const game = await atEdge(t, id, z);
       pulse(game);

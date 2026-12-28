@@ -11,7 +11,7 @@ export { arena, FRAME, gap, ROLES, seconds } from './pack_weapons_5_range.js';
 export { player };
 
 export const ID = 'chaos_laser';
-export const PULSE = 9; // 12 de dano com a escala de 75% da task 57
+export const PULSE = 18; // prensado: 24 de dano com a escala de 75% da task 57
 export const RADIUS = 0.3;
 
 export function typeCode(t, text, options) {

@@ -96,6 +96,11 @@ test('T-58 tabela: os dados da arma', () => {
   assert.equal(WEAPON_LIST.filter((w) => w.slot === 73).length, 1);
 });
 
+test('T-59 comp. 9: o resumo da arma mostra o dano preso (18) e o da batida (até 60)', () => {
+  assert.match(String(WEAPONS[ID]?.summary), /\b18\b/);
+  assert.match(String(WEAPONS[ID]?.summary), /\b60\b/);
+});
+
 test('T-58 comp. 3: Gun Game e regras de arma forçada não usam a arma', () => {
   assert.ok(WEAPONS[ID], `a arma ${ID} não existe`);
   assert.equal(GUN_GAME_WEAPONS.includes(ID), false);

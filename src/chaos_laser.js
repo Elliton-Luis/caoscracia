@@ -1,7 +1,10 @@
 // Raio do Caos: o host decide quem o raio empurra e fere; a máquina da vítima move o próprio corpo.
+import { isPinned } from './chaos_laser_contact.js';
+import { trackLaserFlight } from './chaos_laser_slam.js';
 import { PLAYER, WEAPONS } from './config.js';
-import { getRampHeightAt, hasLineOfSight } from './physics.js';
-import { doesSegmentCrossRamp, getRampCeilingOver } from './ramp_solid.js';
+import { startLaserFlight } from './laser_flight.js';
+import { hasLineOfSight } from './physics.js';
+import { doesSegmentCrossRamp } from './ramp_solid.js';
 import { canStopShot, damageShield } from './riot_shield.js';
 import { bodyPhysics, bodyScaleOf } from './shrink.js';
 import { areAllies } from './teams.js';
@@ -11,16 +14,13 @@ const MAX_PULSES_PER_WINDOW = 10;
 // Queda no vazio dentro deste prazo conta para quem empurrou.
 const FALL_CREDIT_MS = 5000;
 const RANGE_SLACK = 4;
-// Acima dos 34 m/s pedidos, para o arrasto do ar não deixar o rival abaixo disso.
-const PUSH_SPEED = 36;
-const MIN_LIFT = 3;
+const PUSH_SPEED = 55;
+// Tira do chão com folga; com a mira na horizontal o voo fica perto de 2 m de altura.
+const MIN_LIFT = 8;
 // Mira mais inclinada para baixo que isto prensa o rival em vez de levantar.
 const PRESS_BELOW = -0.5;
 // Com o rival encostado, só a mira acima disto o sobe.
 const CLIMB_ABOVE = 0.25;
-const TOUCH_GAP = 0.15;
-// O que dá para subir andando conta como chão.
-const STEP_HEIGHT = 0.42;
 
 // No host: no máximo 10 pulsos por segundo de cada convidado.
 export function admitLaserPulse(game, shooterId) {
@@ -49,37 +49,7 @@ export function applyBeamPush(body, direction, pinned = false) {
   if (pinned && direction.y < CLIMB_ABOVE) body.vy = Math.min(body.vy, rise, 0);
   else if (!pinned && body.grounded && direction.y > PRESS_BELOW) body.vy = Math.max(body.vy, MIN_LIFT);
   if (body.vy > 0) body.grounded = false;
-  body.beamPushed = true;
-}
-
-function touchesBox(body, { RADIUS, HEIGHT }, box) {
-  if (box.maxY <= body.y + STEP_HEIGHT || box.minY - (body.y + HEIGHT) > TOUCH_GAP) return false;
-  const dx = body.x - Math.max(box.minX, Math.min(box.maxX, body.x));
-  const dz = body.z - Math.max(box.minZ, Math.min(box.maxZ, body.z));
-  return Math.hypot(dx, dz) <= RADIUS + TOUCH_GAP;
-}
-
-function touchesRamp(body, { RADIUS, HEIGHT }, ramp) {
-  const x = Math.max(ramp.minX, Math.min(ramp.maxX, body.x));
-  const z = Math.max(ramp.minZ, Math.min(ramp.maxZ, body.z));
-  const reach = RADIUS + TOUCH_GAP;
-  if (Math.hypot(body.x - x, body.z - z) > reach || getRampHeightAt(ramp, x, z) <= body.y + STEP_HEIGHT) return false;
-  const ceiling = getRampCeilingOver(ramp, body.x, body.z, reach);
-  return ceiling === null || ceiling <= body.y + HEIGHT + TOUCH_GAP;
-}
-
-// A borda segura o empurrado em qualquer altura. Quem está além dela, em cima da parede, não conta.
-function touchesArenaEdge(body, { RADIUS }, half) {
-  const gap = half - Math.max(Math.abs(body.x), Math.abs(body.z));
-  return gap >= RADIUS - 0.01 && gap <= RADIUS + TOUCH_GAP;
-}
-
-// Encostado em parede, borda, caixa, teto, Muro ou lado de rampa. O chão não conta.
-export function isPinned(game, player) {
-  const physics = bodyPhysics(game._chaosPhysics ?? PLAYER, player);
-  return touchesArenaEdge(player, physics, game.mapData?.size / 2) ||
-    game.world.getColliders().some((box) => touchesBox(player, physics, box)) ||
-    (game.world.getRamps?.() ?? []).some((ramp) => touchesRamp(player, physics, ramp));
+  startLaserFlight(body, direction.y >= CLIMB_ABOVE);
 }
 
 function eyeOf(player) {
@@ -123,10 +93,11 @@ function pulseVictim(game, shooter, victim, cfg, pellet) {
     return;
   }
   const pinned = isPinned(game, victim);
+  trackLaserFlight(game, shooter.id, victim, !pinned);
   game._emitOddWeaponEffect({ kind: 'beam_push', targetId: victim.id, weaponId: cfg.id,
     direction: beamDirection(eye, pellet.hitPoint, victim), pinned });
   (game._beamShoves ??= new Map()).set(victim.id, { attackerId: shooter.id, weaponId: cfg.id, at: game._gameTimeMs });
-  if (pinned) game._hostProcessHit(shooter.id, victim.id, cfg.damage, false, false, cfg.id);
+  if (pinned) game._hostProcessHit(shooter.id, victim.id, cfg.pinnedDamage, false, false, cfg.id);
 }
 
 // No host: quem leva o crédito se a vítima cair no vazio agora.
@@ -142,12 +113,21 @@ export function findFallCredit(game, victim) {
 // Morte ou renascimento: esquece o empurrão sofrido. Na saída, também os que o jogador deu.
 export function forgetShoves(game, victimId) {
   game._beamShoves?.delete(victimId);
+  game._beamFlights?.delete(victimId);
+}
+
+export function forgetAllShoves(game) {
+  game._beamShoves?.clear();
+  game._beamFlights?.clear();
 }
 
 export function forgetAuthor(game, authorId) {
   forgetShoves(game, authorId);
   for (const [victimId, shove] of game._beamShoves ?? []) {
     if (shove.attackerId === authorId) game._beamShoves.delete(victimId);
+  }
+  for (const [victimId, flight] of game._beamFlights ?? []) {
+    if (flight.attackerId === authorId) game._beamFlights.delete(victimId);
   }
 }
 

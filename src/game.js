@@ -29,7 +29,8 @@ import { blastItems, bounceRocketOnItem, hitItemsWithRocket, shootItems, strikeI
 import { findStickyBlastPoint } from './sticky.js';
 import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
-import { admitLaserPulse, applyBeamPush, findFallCredit, forgetAuthor, forgetShoves, resolveLaserPulse } from './chaos_laser.js';
+import { admitLaserPulse, applyBeamPush, findFallCredit, forgetAllShoves, forgetAuthor, forgetShoves, resolveLaserPulse } from './chaos_laser.js';
+import { showLaserSlam, stepLaserSlams } from './chaos_laser_slam.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
@@ -753,7 +754,7 @@ export class Game {
     this.placed.clear();
     this.ropes.clear();
     this.laserBeams.clear();
-    this._beamShoves?.clear();
+    forgetAllShoves(this);
     clearBoomerangs(this);
     clearShieldCharges(this);
     this.world?.dispose?.();
@@ -3235,6 +3236,10 @@ export class Game {
     }
     const p = this.players.get(targetId);
     if (!p?.alive) return;
+    if (kind === 'beam_slam') {
+      showLaserSlam(this, p);
+      return;
+    }
     if (kind === 'beam_push') {
       this.party.shoved(p.id);
       // Só a máquina que move o corpo aplica o empurrão: a vítima não treme com o atraso.
@@ -4643,6 +4648,7 @@ export class Game {
       this._publishFlag();
     }
     if (this.isHost) this.objective.zone.step();
+    if (this.isHost) stepLaserSlams(this);
     if (this.isHost && this.world.hunter) {
       this.placed.moveBody(this.world.hunter, HUNTER_RADIUS, HUNTER_HEIGHT);
       const victim = this.world.hunter.step(dt, this.players, this.mapData.size / 2 - 0.6, this.world.getColliders(), this.world.getRamps(), this.mapData);

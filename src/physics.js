@@ -2,6 +2,7 @@
 // Sem dependência de Three.js.
 import { hasGrip } from './ice_grip.js';
 import { isInWater, WATER } from './water.js';
+import { stepPushedBody } from './laser_flight.js';
 import { doesSegmentCrossRamp, getRampCeilingOver, isBelowRampSlab, retreatFromRampCeiling } from './ramp_solid.js';
 
 export function isOverHole(holes, x, z) {
@@ -67,39 +68,13 @@ export function getRampHeightAt(ramp, x, z) {
   return ramp.yLow + (ramp.yHigh - ramp.yLow) * t;
 }
 
-const PUSH_SETTLED_SPEED = 12;
-
 export function stepPlayerPhysics(state, input, colliders, dt, cfg, ramps = [], surfaceOpts = null) {
-  if (!state.beamPushed) {
-    integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts);
-    return;
-  }
-  // Empurrado pelo raio: passos curtos para o corpo não pular uma parede.
-  const travel = Math.max(Math.hypot(state.vx, state.vz), Math.abs(state.vy)) * dt;
-  const steps = Math.max(1, Math.ceil(travel / (cfg.RADIUS * 0.5)));
-  let landImpact = 0;
-  for (let i = 0; i < steps; i++) {
-    integrateBody(state, input, colliders, dt / steps, cfg, ramps, surfaceOpts);
-    landImpact = Math.max(landImpact, state.landImpact);
-    keepInsideArena(state, cfg.RADIUS, surfaceOpts?.arenaHalfSize);
-  }
-  state.landImpact = landImpact;
-  if (state.grounded && Math.hypot(state.vx, state.vz) < PUSH_SETTLED_SPEED) state.beamPushed = false;
+  const integrate = (step) => integrateBody(state, input, colliders, step, cfg, ramps, surfaceOpts);
+  if (state.beamPushed) stepPushedBody(state, dt, cfg.RADIUS, surfaceOpts?.arenaHalfSize, integrate);
+  else integrate(dt);
 }
 
-// A borda da arena segura o empurrado em qualquer altura, também acima da parede.
-function keepInsideArena(state, radius, half) {
-  if (!half) return;
-  const limit = half - radius;
-  for (const axis of ['x', 'z']) {
-    // Quem já está além da parede não é puxado de volta.
-    if (Math.abs(state[axis]) <= limit || Math.abs(state[axis]) > half + radius) continue;
-    const side = Math.sign(state[axis]);
-    state[axis] = side * limit;
-    if (state[`v${axis}`] * side > 0) state[`v${axis}`] = 0;
-  }
-}
-
+// Devolve verdadeiro quando o corpo bate em algo que não é o chão.
 function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
   const radius = cfg.RADIUS;
   const height = cfg.HEIGHT;
@@ -174,7 +149,8 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
     hasGrip(state, surfaceOpts.gripZones, colliders, ramps, radius);
   const friction = gripped ? 1 : surfaceOpts?.friction ?? 1.0;
   const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
-  const blend = Math.min(1, accel * dt);
+  // No voo do raio, o freio do ar e as teclas não mudam a velocidade horizontal.
+  const blend = state.beamFlight ? 0 : Math.min(1, accel * dt);
   state.vx += (targetVx - state.vx) * blend;
   state.vz += (targetVz - state.vz) * blend;
 
@@ -196,7 +172,9 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
     }
     const boost = cfg.JUMP_SPEED_BOOST ?? 1.10;
     const curSpd = Math.hypot(state.vx, state.vz);
-    if (wishLen > 0) {
+    if (state.beamFlight) {
+      // O pulo sobe, mas não troca o rumo do voo.
+    } else if (wishLen > 0) {
       const boosted = cfg.sprintJumpLaunch && input.sprint ? maxSpeed * 1.65
         : Math.min(maxSpeed * 1.18, Math.max(curSpd * boost, maxSpeed * boost));
       state.vx = wishX * boosted;
@@ -284,6 +262,7 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
   const wasGrounded = state.grounded;
   const preLandVy = state.vy;
   const prevY = state.y;
+  const isRising = state.vy > 0;
   state.y += state.vy * dt;
   const arenaHalfSize = surfaceOpts?.arenaHalfSize ?? Infinity;
   resolveVerticalCollisions(state, prevY, radius, height, colliders, ramps, arenaHalfSize, surfaceOpts?.groundHoles, prevX, prevZ);
@@ -308,6 +287,8 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
       state.grounded = false;
     }
   }
+  // Subindo, só um teto zera a velocidade sem pôr o corpo no chão.
+  return hitWall || (isRising && state.vy === 0 && !state.grounded);
 }
 
 const MAX_STEP_HEIGHT = 0.42;

@@ -1,6 +1,7 @@
 // Entidade de jogador (local e remoto) com visual low-poly estilo PS2.
 // Duas skins de roupa comum + 3 modelos low-poly de armas (1ª e 3ª pessoa).
 
+import { endLaserFlight } from './laser_flight.js';
 import * as THREE from 'three';
 import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS, WEAPONS } from './config.js';
 import { HAND_MODELS } from './bow_model.js';
@@ -1113,6 +1114,7 @@ export class Player {
     this.nextPlacedAt?.clear();
     this.oddStatus = {};
     this.gravityPull = null;
+    endLaserFlight(this);
     this.guardUntil = 0;
     this.weaponMark = null;
     this.setGlueVisual(false);

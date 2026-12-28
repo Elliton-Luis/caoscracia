@@ -16,11 +16,11 @@ function burst(game) {
 }
 
 for (const [role, id] of ROLES) {
-  test(`T-58 comp. 5 e 9: o raio do ${role} leva o rival a 34 m/s em até 3 pulsos e o tira do chão`, async (t) => {
+  test(`T-58 comp. 5 e 9: o raio do ${role} leva o rival a 55 m/s em até 3 pulsos e o tira do chão`, async (t) => {
     const game = await laser(t, id);
     const own = { x: game.body(id).x, z: game.body(id).z };
     const peak = burst(game);
-    assert.ok(peak.along >= 33.5, `velocidade ${peak.along}`);
+    assert.ok(peak.along >= 54, `velocidade ${peak.along}`);
     assert.ok(peak.up >= 2.5 && peak.height > 0.1, `subida ${peak.up}, altura ${peak.height}`);
     assert.deepEqual({ x: game.body(id).x, z: game.body(id).z }, own, 'o atirador foi empurrado');
   });
@@ -34,8 +34,8 @@ for (const [role, id] of ROLES) {
     game.frames(seconds(0.1));
     const rival = game.body(game.targetId);
     assert.ok(rival.y > 1, 'controle: já caiu');
-    // O ar do jogo freia o corpo; sem o empurrão no ar, a velocidade seria perto de zero.
-    assert.ok(rival.vz < -8 && from - rival.z > 1.3, `vz ${rival.vz}, andou ${from - rival.z}`);
+    // 55 m/s na direção do raio, que sobe: a parte horizontal é menor.
+    assert.ok(rival.vz < -45 && from - rival.z > 4, `vz ${rival.vz}, andou ${from - rival.z}`);
   });
 
   test(`T-58 comp. 5: mirado de baixo para cima, o raio do ${role} joga para o alto`, async (t) => {
@@ -54,6 +54,8 @@ for (const [role, id] of ROLES) {
     const receive = guest.game._onEventMessage.bind(guest.game);
     const queue = [];
     guest.game._onEventMessage = (peerId, msg) => queue.push({ left: 6, peerId, msg });
+    // Vida de sobra: a batida na borda não pode matar e renascer o rival no meio da medida.
+    game.heal(1000);
     const trail = [game.body(game.targetId).z];
     hold(game, seconds(0.5), { follow: true, each: () => {
       for (const item of queue) item.left--;
@@ -64,14 +66,15 @@ for (const [role, id] of ROLES) {
     assert.deepEqual(trail.filter((z, i) => i > 0 && z > trail[i - 1] + 0.01), [], `voltou: ${host.id}`);
   });
 
-  for (const [name, dt, extra] of [['a 34 m/s', 1 / 64, 0], ['a 60 m/s', 1 / 64, -60], ['num passo lento', 0.1, 0]]) {
+  for (const [name, dt, extra] of [['a 55 m/s', 1 / 64, 0], ['a 80 m/s', 1 / 64, -80], ['num passo lento', 0.1, 0]]) {
     test(`T-58 Nunca: o rival do ${role} não atravessa parede fina ${name}`, async (t) => {
       const game = await laser(t, id);
       game.wall({ x: [-10, 10], z: [-9.05, -9] });
       const peer = game.peerOf(game.targetId);
-      pulse(game);
+      // Um quadro só: a 55 m/s o rival chega à parede em 3.
+      game.frames(1, { [id]: { fire: true } });
       if (extra) player(peer, game.targetId).vz = extra;
-      assert.ok(game.body(game.targetId).vz < -20, 'controle: não foi empurrado');
+      assert.ok(game.body(game.targetId).vz < -40, 'controle: não foi empurrado');
       let lowest = 0;
       for (let i = 0; i < 30; i++) {
         peer.game._fixedUpdate(dt);

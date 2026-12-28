@@ -7,7 +7,7 @@ import { CRYSTAL_BOSS_ID } from '../src/company.js';
 import { HUNTER_ID } from '../src/hunter.js';
 import { height, hold as equip, face, shrunk } from './pack_weapons_6_range.js';
 import {
-  assertStill, backWall, ID, laser, player, PULSE, pulse, putItem, RADIUS, ROLES, setAll, typeCode,
+  assertStill, backWall, ID, laser, player, PULSE, pulse, putItem, RADIUS, ROLES, seconds, setAll, typeCode,
 } from './chaos_laser_range.js';
 
 function assertHit(game) {
@@ -33,6 +33,8 @@ for (const [role, id] of ROLES) {
       backWall(game);
       pulse(game);
       assertHit(game);
+      // O voo do controle acaba antes da medida.
+      game.frames(seconds(2));
       game.put(game.targetId, 0, -6);
       game.heal();
       putItem(game, item, 0, item === 'bubble' ? -6 : -3);
@@ -66,6 +68,7 @@ for (const [role, id] of ROLES) {
       backWall(game);
       pulse(game);
       assertHit(game);
+      game.frames(seconds(2));
       game.put(game.targetId, 0, -6);
       game.heal();
       if (values.teamId) setAll(game, id, values);
