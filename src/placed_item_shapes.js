@@ -1,4 +1,5 @@
 // Medidas e regras fixas dos objetos que as utilitárias de colocar deixam no mapa.
+import { GRENADES } from './config.js';
 export const PLACED_TYPES = {
   frog_mine: { health: 20, lifetime: 60, limit: 2, half: 0.3, height: 0.4, blast: { damage: 85, radius: 4 } },
   c4: { health: 30, lifetime: 45, limit: 1, half: 0.18, height: 0.36, centered: true, blast: { damage: 110, radius: 5 } },
@@ -7,7 +8,8 @@ export const PLACED_TYPES = {
   decoy: { health: 60, lifetime: 15, limit: 1, half: 0.32, height: 1.8 },
   banana_peel: { health: 20, lifetime: 40, limit: 3, half: 0.4, height: 0.25 },
   fan: { health: 80, lifetime: 12, limit: 1, half: 0.5, height: 1.27 },
-  portal: { health: 100, lifetime: 20, limit: 2, half: 0.5, height: 2.2 },
+  // As portas somem 1 s antes de o Portal poder ser usado de novo.
+  portal: { health: 100, lifetime: GRENADES.portal.cooldown - 1, limit: 2, half: 0.5, height: 2.2 },
   // Sem vida: a Bolha não é alvo, só para o que cruza a casca.
   bubble: { lifetime: 5, limit: 1, half: 0, height: 0 },
   cow_drop: { health: 250, lifetime: 20, limit: 1, width: 2.2, height: 1.35, thickness: 1.1, solid: true },

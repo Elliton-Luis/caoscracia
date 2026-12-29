@@ -91,13 +91,13 @@ for (const [role, id] of ROLES) {
     assert.equal(game.shots().length, before + 1);
   });
 
-  test(`T-56 comp. 5: o Bumerangue do ${role} que não chega some em 3 s`, async (t) => {
+  test(`T-56 comp. 5: o Bumerangue do ${role} que não chega some em até 6 s`, async (t) => {
     const game = await ready(t, id);
     game.put(game.targetId, 20, 20);
     skill(game, id);
     game.frames(4);
     game.wall({ x: [-20, 20], z: [-2, -1] });
-    game.frames(FLIGHT);
+    game.frames(seconds(6.5)); // task 73: ele quica e tenta voltar
     game.put(game.targetId, 1.8, 0);
     game.aim(1.8, 1, 0);
     game.trigger();

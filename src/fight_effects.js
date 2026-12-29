@@ -1,5 +1,5 @@
 // As armas que mudam a luta. O jogo chama estas funções e a arma se escolhe pelo dado `fight`.
-import { clearBoomerangGun, launchBoomerang, resolveBoomerangShot, stepBoomerangGun } from './boomerang_gun.js';
+import { clearBoomerangGun, endHostFlight, followFlight, launchBoomerang, resolveBoomerangShot, stepBoomerangGun } from './boomerang_gun.js';
 import { applyPunch, resolvePunch, stepPunches } from './boxing_glove.js';
 import { applyBungeeEffect, clearBungees, pullByRope, resolveBungeeShot, stepBungees } from './bungee.js';
 import { applyUtilityInput, clearUtilities, stepUtilities, UTILITY_EFFECTS } from './utility_items.js';
@@ -32,6 +32,8 @@ const EFFECTS = {
   fight_spit: spawnStored,
   ...UTILITY_EFFECTS,
   fight_boomerang: launchBoomerang,
+  fight_flight: followFlight,
+  fight_flight_end: endHostFlight,
 };
 
 export const resolveFightShot = (game, shooterId, config, pellets) =>

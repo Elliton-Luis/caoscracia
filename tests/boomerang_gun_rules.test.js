@@ -10,7 +10,7 @@ import { mountMenu } from './fake_menu_dom.js';
 import { yard } from './placed_items_range.js';
 
 test('T-68 comp. 1 e Nunca: a ficha, o slot 78, Malucas, e o Raio do Caos continua o último', () => {
-  const expected = { name: 'Lança-Bumerangues', slot: 78, magSize: 6, rpm: 480, reloadTime: 2.6, automatic: true,
+  const expected = { name: 'Lança-Bumerangues', slot: 78, magSize: 6, rpm: 480, automatic: true,
     category: 'primary' };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((key) => [key, WEAPONS[ID]?.[key]])), expected);
   assert.equal(WEAPON_LIST.filter((weapon) => weapon.slot === 78).length, 1);
@@ -89,8 +89,8 @@ test('T-68 forjado: tiros em todo quadro não passam do pente e do ritmo', async
     game.frames(1);
   }
   game.wait(2.5);
-  // Um tiro já saiu do pente na captura: sobram 5 antes da recarga.
-  assert.ok(game.taken() <= 144, `${game.taken()} de dano`);
+  // Sobram 5 no pente; os que voltam (task 73) pagam no máximo mais duas levas de 6 nesses 2 s.
+  assert.ok(game.taken() <= 17 * 24, `${game.taken()} de dano`);
 });
 
 test('T-68 forjado: direção NaN não fere, não quebra o host e não cria malha perdida', async (t) => {

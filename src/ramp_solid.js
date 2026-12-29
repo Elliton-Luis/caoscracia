@@ -21,7 +21,7 @@ export function getRampUndersideAt(ramp, x, z) {
 }
 
 // Cada plano devolve um valor positivo quando o ponto está fora da prancha.
-const OUTSIDE_PLANES = [
+export const OUTSIDE_PLANES = [
   (r, x) => r.minX - x,
   (r, x) => x - r.maxX,
   (r, x, y, z) => r.minZ - z,

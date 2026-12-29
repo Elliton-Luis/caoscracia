@@ -54,7 +54,7 @@ export class PlacedItems {
       thrownAt: game._gameTimeMs - grenade.age * 1000,
     };
     if (itemType === 'cow_drop') return startCowDrop(this, item);
-    if (itemType === 'portal') return placePortal(this, item);
+    if (itemType === 'portal') return placePortal(this, item, point);
     if (itemType !== 'instant_wall') this.create(item);
     else if (isSpotFree(this.game, placedBox({ itemType, ...base, yaw: item.yaw }))) this.create(item);
     else this.pending.push({ item, wait: WALL_WAIT_SECONDS });

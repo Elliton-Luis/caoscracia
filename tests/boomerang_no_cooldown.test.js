@@ -22,7 +22,8 @@ const damages = (game) => sentOf(game.host, MSG.DAMAGE).filter((msg) => msg.vict
 
 // Anda até o Bumerangue chegar à mão do dono.
 function untilCaught(game, id, step = () => game.frames(1)) {
-  for (let i = 0; i < seconds(4) && !inHand(game, id); i++) step();
+  // Task 73: quicando, o voo pode durar 6 s.
+  for (let i = 0; i < seconds(6.5) && !inHand(game, id); i++) step();
   assert.ok(inHand(game, id), 'não voltou para a mão');
 }
 
@@ -82,7 +83,7 @@ for (const [role, id] of ROLES) {
   });
 
   for (const [how, lose] of [
-    ['some em 3 s', (game) => {
+    ['some em até 6 s', (game) => {
       game.frames(4);
       const remove = game.wall({ x: [-20, 20], z: [-2, -1] });
       untilCaught(game, game.shooter.id);

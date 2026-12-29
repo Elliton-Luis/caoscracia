@@ -101,8 +101,8 @@ export const ODD_WEAPONS = [
     { fight: 'punch', damage: 10, headshotMultiplier: 1, magSize: 1, reloadTime: 1.2, rpm: 60, maxRange: 6, spread: 0, adsSpread: 0, soundProfile: 'throwing_knives', noTracer: true, rope: true, ropeTip: 0xdc2626 }),
 
   { id: 'boomerang_gun', slot: 78, name: 'Lança-Bumerangues', shortName: 'LANÇA-BUM', category: 'primary', fight: 'boomerangs',
-    summary: '6 bumerangues em rajada · Fazem curva, vão e voltam · Atravessam rivais', tracerColor: 0xf59e0b, damage: 16, rpm: 480,
-    pellets: 1, headshotMultiplier: 1, magSize: 6, reloadTime: 2.6, maxRange: 60, noDistanceFalloff: true, spread: 0, adsSpread: 0,
+    summary: '6 bumerangues em rajada · Quicam nas paredes e voltam para o pente · Atravessam rivais', tracerColor: 0xf59e0b, damage: 16, rpm: 480,
+    pellets: 1, headshotMultiplier: 1, magSize: 6, reloadTime: 0, returnsAmmo: true, maxRange: 60, noDistanceFalloff: true, spread: 0, adsSpread: 0,
     adsFov: 60, automatic: true, moveSpeedMult: 0.98, recoilKick: 0.02, cameraKick: 0.006, soundProfile: 'throwing_knives',
     noBulletHole: true, noTracer: true },
 

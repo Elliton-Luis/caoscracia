@@ -118,7 +118,8 @@ export class Weapon {
   }
 
   startReload() {
-    if ((this.config.melee && !this.config.usesBattery) || this.config.isCloak || this.hasInfiniteAmmo || this.remainingAmmo <= this.ammo) return false;
+    if ((this.config.melee && !this.config.usesBattery) || this.config.isCloak || this.config.returnsAmmo ||
+      this.hasInfiniteAmmo || this.remainingAmmo <= this.ammo) return false;
     if (this.reloading || this.ammo >= this.config.magSize) {
       return false;
     }
@@ -127,6 +128,12 @@ export class Weapon {
     this._resetShotPair();
     this.streak.clear();
     return true;
+  }
+
+  // Pente que se enche por fora da recarga, com a arma na mão ou guardada.
+  setStoredAmmo(weaponId, ammo) {
+    if (this.config.id === weaponId) this.ammo = ammo;
+    if (this.ammoByWeapon.has(weaponId)) this.ammoByWeapon.set(weaponId, ammo);
   }
 
   setInfiniteAmmo(active) {

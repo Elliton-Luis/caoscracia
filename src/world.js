@@ -2126,7 +2126,8 @@ export class World {
 
       // A C4 gruda no primeiro toque; as outras de colocar assentam no primeiro piso.
       const config = GRENADES[g.grenadeType];
-      const settles = Boolean(config?.placed) && (nextY <= floorY || (config.sticks && bounced));
+      const contact = config?.settlesOnContact && (bounced || touchedSurface || shell);
+      const settles = Boolean(config?.placed) && (contact || nextY <= floorY || (config.sticks && bounced));
       if (settles) {
         g.touched = true;
         if (config.sticks) this._stickToWall(g, from, { x: hitX, z: hitZ }, r);

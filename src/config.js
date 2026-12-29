@@ -1716,8 +1716,10 @@ export const GRENADES = {
     id: 'portal',
     name: 'Portal',
     icon: '🚪',
-    summary: 'Dois arremessos ligam duas portas por 20s · 35s recarga',
+    summary: 'Dois arremessos ligam duas portas até 1s antes da recarga · 35s recarga',
     placed: true,
+    // A porta nasce no primeiro contato, sem rolar.
+    settlesOnContact: true,
     cooldown: 35,
     fuse: 4,
     throwSpeed: 13,

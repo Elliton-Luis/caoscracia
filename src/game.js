@@ -41,6 +41,7 @@ import { admitLaserPellets } from './chaos_laser_bounce.js';
 import { applyBeamDeflect, deflectPulse } from './chaos_laser_deflect.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
+import { countInAir, noteBoomerangShot } from './boomerang_gun.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
 import { describeRoomWeapons, ignoresWeaponGroups, listHiddenWeapons, normalizeWeaponGroups } from './weapon_groups.js';
 import {
@@ -2719,7 +2720,9 @@ export class Game {
       ? Math.min(baseInterval, (weaponCfg.burstDelay || 0.065) * 650)
       : baseInterval;
     if (now - last < minIntervalMs) return false;
-    if (this._chaosEffects.infiniteAmmo) {
+    // Lança-Bumerangues: sem recarga. O pente do convidado é o que o host não vê no ar.
+    if (weaponCfg.returnsAmmo && !this._chaosEffects.infiniteAmmo && countInAir(this, shooterId) >= weaponCfg.magSize) return false;
+    if (weaponCfg.returnsAmmo || this._chaosEffects.infiniteAmmo) {
       this._hostLastShotTime.set(shooterId, now);
       return true;
     }
@@ -6148,6 +6151,7 @@ export class Game {
 
     this.weapon.recordShot(hitsRival(stopped, local, this.players));
     const shotMsg = createShotMessage(local.id, cfg.id, _tracerStart, stopped, cfg.charge ? this.weapon.releasedCharge : undefined);
+    if (cfg.returnsAmmo) noteBoomerangShot(this);
     this.net.broadcastEvent(shotMsg);
 
     if (this.isHost) {

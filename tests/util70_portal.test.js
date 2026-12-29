@@ -80,14 +80,6 @@ test('T-70 Portal: uma porta só não leva; sem a 2ª em 15 s ela some e a recar
   assert.ok(game.cooldown(ID) > 25, `recarga ${game.cooldown(ID)}`);
 });
 
-test('T-70 Portal: ligadas, as portas duram 20 s', async (t) => {
-  const game = await doors(t);
-  game.wait(18);
-  assert.equal(game.items(ID).length, 2, 'sumiram cedo');
-  game.wait(2.5);
-  assert.equal(game.items(ID).length, 0);
-});
-
 test('T-70 Portal: porta com 100 de vida aguenta 2 tiros de AK-47; o 3º tira as duas', async (t) => {
   const game = await doors(t);
   game.infinite();
