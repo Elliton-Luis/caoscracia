@@ -33,7 +33,7 @@ export function freezeInput(moveInput) {
 
 export function sparkStunnedPlayers(players, localPlayer, nowMs, world) {
   for (const player of players) {
-    if (player === localPlayer || !player.alive || !isStunned(player, nowMs)) continue;
+    if (player === localPlayer || !player.alive || player.cloakInvisible || !isStunned(player, nowMs)) continue;
     if (nowMs < (player.oddStatus.nextStunSparkAt ?? 0)) continue;
     player.oddStatus.nextStunSparkAt = nowMs + SPARK_INTERVAL_MS;
     world.addImpactSparks({ x: player.x, y: player.y + 0.5 + Math.random(), z: player.z }, null, 0x7dd3fc, 5);

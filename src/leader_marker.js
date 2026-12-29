@@ -19,7 +19,7 @@ export class LeaderMarker {
   }
 
   update(leader, now) {
-    this.mesh.visible = Boolean(leader?.alive);
+    this.mesh.visible = Boolean(leader?.alive && !leader.cloakInvisible);
     if (!this.mesh.visible) return;
     const height = (leader.crouching ? MARKER_CROUCH_HEIGHT : MARKER_HEIGHT) * (leader.chaosBodyScale ?? 1);
     this.mesh.position.set(leader.x, leader.y + height, leader.z);

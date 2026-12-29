@@ -122,7 +122,7 @@ const SUMMARY_NUMBERS = {
   m4a1: '520 20 30', throwing_knives: '29 16', p90: '750 9 50', dmr: '35 64 10', lmg: '520 14 100', m4: '460 22 30',
   lever_rifle: '44 8', compound_bow: '66', saw_launcher: '4 34 5', harpoon: '26 1', gauss: '86 3', famas: '3 3 20 30',
   prism_pistol: '5 27 20', burst_pistol: '3 3 20', flare_pistol: '39', plasma_pistol: '31 1 15', mortar_pistol: '5 1 72',
-  flash_pistol: '3 12', levitate_pistol: '5 11', russian_roulette: '6 30', taser: '1 11 1', shrink_pistol: '5 1.5 8',
+  flash_pistol: '3 12', levitate_pistol: '5 11', russian_roulette: '6 30', shrink_pistol: '5 1.5 8',
 };
 test('T-57 comp. 7: o summary de cada arma mostra o dano novo', () => {
   const shown = Object.keys(SUMMARY_NUMBERS).map((id) =>

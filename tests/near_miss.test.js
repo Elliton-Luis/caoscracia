@@ -137,10 +137,14 @@ test('T-27 Nunca: a função não altera o pellet recebido', () => {
   assert.deepEqual(pellet, before);
 });
 
-test('T-27 Nunca: só a Besta tem acerto de raspão, de 0,5 m, e o summary avisa', () => {
-  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.nearMissRadius).map((weapon) => weapon.id), ['crossbow']);
+test('T-27 e T-67: só a Besta (0,5 m) e o Arco (1,2 m) puxam o tiro que passa perto, e o summary avisa', () => {
+  const grazing = WEAPON_LIST.filter((weapon) => weapon.nearMissRadius).map((weapon) => weapon.id);
+  assert.deepEqual(grazing.sort(), ['compound_bow', 'crossbow']);
   assert.equal(WEAPONS.crossbow.nearMissRadius, 0.5);
   assert.match(WEAPONS.crossbow.summary, /acerta de raspão/i);
+  assert.equal(WEAPONS.compound_bow.nearMissRadius, 1.2);
+  assert.match(WEAPONS.compound_bow.summary, /flecha guiada/i);
+  assert.doesNotMatch(WEAPONS.compound_bow.summary, /raspão/i);
 });
 
 // ---- No jogo ----

@@ -1,17 +1,19 @@
 // Task 51, comportamento 11: o choque prende o rival por 1 s, no host e no convidado.
+// Desde a task 69 o Taser mata: aqui o alvo sobrevive pela Segunda Chance.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Game } from '../src/game.js';
 import { MSG } from '../src/network/protocol.js';
 import { both, drive, duel, recorded, ROLES } from './pack_weapons_1_range.js';
-import { player, sentOf } from './fake_party_game.js';
+import { player, rules, sentOf } from './fake_party_game.js';
 
 // "role" é quem atira o Taser; a vítima é o outro lado, já com o controle do teclado.
-async function shock(t, id, { distance = 3, hit = true, before = () => {} } = {}) {
+async function shock(t, id, { distance = 3, hit = true, saved = true, before = () => {} } = {}) {
   const game = await duel(t, id, 'taser', { distance });
   const { victim, targetId } = game;
   victim.game._setupBindings();
   victim.game.input.isLocked = true;
+  if (saved) game.peers.forEach((peer) => rules(peer, 'second_chance'));
   before(game);
   if (hit) game.click();
   const body = player(victim, targetId);
@@ -22,7 +24,7 @@ async function shock(t, id, { distance = 3, hit = true, before = () => {} } = {}
 for (const [role, id] of ROLES) {
   test(`T-51 comp. 11: o alvo do ${role} não anda, não pula e não atira por 1 s`, async (t) => {
     const game = await shock(t, id);
-    assert.equal(game.health(), 89);
+    assert.equal(game.health(), 1);
     const start = { x: game.body.x, z: game.body.z };
     drive(game.victim, { moveZ: 1, moveX: 1, jump: true, fire: true });
     both(game, 56);
@@ -84,12 +86,13 @@ for (const [role, id] of ROLES) {
     game.victim.game.ui = recorded(game.victim.game.ui, log);
     const calls = () => new Set(log.map((call) => JSON.stringify(call)));
     both(game, 20);
-    // O mesmo dano com o mesmo nome de arma, sem o choque.
-    game.host.game._hostProcessHit(id, game.targetId, 15, false, false, 'taser');
+    // O mesmo golpe com o mesmo nome de arma, também salvo pela Segunda Chance, sem o choque.
+    game.host.game._hostProcessHit(id, game.targetId, 1000, false, false, 'taser');
     both(game, 20);
     const usual = calls();
     log.length = 0;
     game.heal();
+    delete player(game.host, game.targetId).oddStatus.secondChanceUsed;
     game.click();
     both(game, 20);
     assert.ok([...calls()].some((call) => !usual.has(call)), 'a tela é igual à de um tiro comum');
@@ -107,9 +110,9 @@ for (const [role, id] of ROLES) {
   });
 
   test(`T-51 tabela: o Taser do ${role} alcança 8,5 m e não 9,8 m`, async (t) => {
-    const close = await shock(t, id, { distance: 8.5 });
-    assert.equal(close.health(), 89);
-    const far = await shock(t, id, { distance: 9.8 });
+    const close = await shock(t, id, { distance: 8.5, saved: false });
+    assert.equal(close.health(), 0);
+    const far = await shock(t, id, { distance: 9.8, saved: false });
     assert.equal(far.health(), 100);
   });
 }

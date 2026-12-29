@@ -1,4 +1,5 @@
 // Corda Elástica: o host marca, liga e desliga; cada máquina puxa o próprio corpo.
+import { isCloakedFromView } from './cloak.js';
 import * as THREE from 'three';
 import { canAffect } from './fight_admit.js';
 import { eyeOf } from './chaos_laser.js';
@@ -7,8 +8,7 @@ import { isClear } from './chaos_laser_deflect.js';
 import { bodyScaleOf } from './shrink.js';
 
 const MARK_SECONDS = 5;
-const ROPE_MS = 6000;
-const BLOCKED_MS = 1000;
+const ROPE_MS = 5000;
 const SLACK = 4;
 const MAX_PULL = 25;
 // Velocidade do puxão por metro além da folga.
@@ -69,7 +69,7 @@ function tieOrMark(game, shooterId, end) {
     return;
   }
   marks.set(shooterId, { end, until: game._gameTimeMs + MARK_SECONDS * 1000 });
-  game._emitOddWeaponEffect({ kind: 'fight_mark', point: ropeEndPoint(game, end) });
+  game._emitOddWeaponEffect({ kind: 'fight_mark', point: ropeEndPoint(game, end), targetId: end.id });
 }
 
 function isAlive(game, end) {
@@ -86,29 +86,31 @@ function removeRope(game, ropeId) {
 
 export function applyBungeeEffect(game, effect) {
   if (effect.kind === 'fight_rope_end') return removeRope(game, effect.ropeId);
-  if (effect.kind === 'fight_mark') return game.world.addImpactSparks(effect.point, null, 0xfacc15, 8);
+  if (effect.kind === 'fight_mark') {
+    if (isCloakedFromView(game, game.players.get(effect.targetId))) return undefined;
+    return game.world.addImpactSparks(effect.point, null, 0xfacc15, 8);
+  }
   const { ropeId, ownerId, a, b, durationMs } = effect;
   const people = [a, b].filter(isPerson);
   // Cada pessoa tem no máximo uma corda: a nova tira a antiga.
   for (const [id, rope] of ropes(game)) {
     if ([rope.a, rope.b].some((end) => people.some((person) => sameEnd(end, person)))) removeRope(game, id);
   }
-  ropes(game).set(ropeId, { ownerId, a, b, until: game._gameTimeMs + Math.min(ROPE_MS, durationMs), blockedMs: 0 });
-  game.ropes.tie(ropeId, () => ropeEndPoint(game, a), () => ropeEndPoint(game, b));
+  ropes(game).set(ropeId, { ownerId, a, b, until: game._gameTimeMs + Math.min(ROPE_MS, durationMs) });
+  game.ropes.tie(ropeId, () => ropeEndPoint(game, a), () => ropeEndPoint(game, b),
+    () => people.some((person) => isCloakedFromView(game, game.players.get(person.id))));
 }
 
-function isBroken(game, rope, dtMs) {
+// A parede no meio não corta a corda: a colisão impede o puxão de atravessar.
+function isBroken(game, rope) {
   if (game._gameTimeMs >= rope.until || !game.players.get(rope.ownerId)?.alive) return true;
-  if ([rope.a, rope.b].some((end) => isPerson(end) && !isAlive(game, end))) return true;
-  const from = ropeEndPoint(game, rope.a), to = ropeEndPoint(game, rope.b);
-  rope.blockedMs = isClear(game, from, to) ? 0 : rope.blockedMs + dtMs;
-  return rope.blockedMs > BLOCKED_MS;
+  return [rope.a, rope.b].some((end) => isPerson(end) && !isAlive(game, end));
 }
 
-export function stepBungees(game, dt) {
+export function stepBungees(game) {
   for (const [ropeId, rope] of ropes(game)) {
     // Só o host decide o fim; o convidado tira a corda cujo dono ou preso sumiu.
-    const isGone = game.isHost ? isBroken(game, rope, dt * 1000)
+    const isGone = game.isHost ? isBroken(game, rope)
       : game._gameTimeMs >= rope.until || [rope.a, rope.b].some((end) => isPerson(end) && !game.players.get(end.id)?.alive);
     if (!isGone) {
       for (const end of [rope.a, rope.b]) if (game.isHost && isPerson(end)) game.party.shoved(end.id);

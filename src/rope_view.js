@@ -1,5 +1,6 @@
 // Cordas na tela: Arpão, Gancho, Corda Elástica e a mola da Luva. Só desenho: quem puxa é a regra de cada arma.
 import * as THREE from 'three';
+import { isCloakedFromView } from './cloak.js';
 import { seesBody } from './harpoon.js';
 
 const THICKNESS = 0.025;
@@ -35,9 +36,9 @@ export class Ropes {
   }
 
   // Corda Elástica: liga dois pontos que andam. Quem tira é a regra da corda.
-  tie(key, from, to) {
+  tie(key, from, to, isHidden) {
     this.untie(key);
-    this._push({ key, kind: 'tie', from, to, duration: Infinity });
+    this._push({ key, kind: 'tie', from, to, isHidden, duration: Infinity });
   }
 
   untie(key) {
@@ -96,7 +97,8 @@ export class Ropes {
       else if (!this._stillHooked(rope, shooter)) return false;
     }
     if (rope.tipColor !== undefined) this._placeTip(rope, _to);
-    return this._draw(rope);
+    const hidden = isCloakedFromView(this.game, this.game.players.get(rope.targetId));
+    return this._draw(rope, hidden);
   }
 
   _stretchTie(rope) {
@@ -104,7 +106,7 @@ export class Ropes {
     if (!from || !to) return false;
     _from.set(from.x, from.y, from.z);
     _to.set(to.x, to.y, to.z);
-    return this._draw(rope);
+    return this._draw(rope, rope.isHidden?.());
   }
 
   // O punho da Luva vai na ponta da mola.
@@ -118,12 +120,14 @@ export class Ropes {
     rope.tip.position.copy(point);
   }
 
-  _draw(rope) {
+  // Corda escondida continua viva: ela volta a aparecer quando a camuflagem acaba.
+  _draw(rope, hidden = false) {
     _along.subVectors(_to, _from);
     rope.mesh.scale.z = _along.length();
     rope.mesh.position.copy(_from).addScaledVector(_along, 0.5);
     rope.mesh.quaternion.setFromUnitVectors(Z_AXIS, _along.normalize());
-    rope.mesh.visible = true;
+    rope.mesh.visible = !hidden;
+    if (rope.tip) rope.tip.visible = !hidden;
     return true;
   }
 

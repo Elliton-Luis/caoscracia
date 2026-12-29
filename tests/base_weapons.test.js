@@ -110,10 +110,10 @@ test('T-28 Nunca: nenhum id nem slot se repete no arsenal', () => {
   }
 });
 
-test('T-28 Nunca: o Gun Game continua com as mesmas 15 armas, na mesma ordem', () => {
+test('T-28 Nunca: o Gun Game continua com 16 armas, na mesma ordem', () => {
   assert.deepEqual([...GUN_GAME_WEAPONS], [
     'minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
-    'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife',
+    'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'boomerang_gun', 'knife',
   ]);
 });
 
@@ -130,8 +130,8 @@ test('T-28 comp. 7: a M4 abre menos que toda outra arma automática de bala, com
     !weapon.explosive && !weapon.isFlamethrower && !weapon.isGrenadeLauncher && !weapon.laser && !weapon.fight);
   assert.ok(['ak47', 'm4a1', 'smg'].every((id) => rivals.includes(WEAPONS[id])));
   assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.laser).map((weapon) => weapon.id), ['chaos_laser']);
-  // Armas que mudam a luta (task 65) não são de bala: só o Aspirador é automático.
-  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.fight && weapon.automatic).map((weapon) => weapon.id), ['vacuum_gun']);
+  // Armas de efeito (tasks 65 e 68) não são de bala: automáticos, o Aspirador e o Lança-Bumerangues.
+  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.fight && weapon.automatic).map((weapon) => weapon.id), ['vacuum_gun', 'boomerang_gun']);
   for (const key of SPREADS) {
     assert.deepEqual(rivals.filter((weapon) => !(WEAPONS.m4[key] < weapon[key])).map((weapon) => weapon.id), [], key);
   }

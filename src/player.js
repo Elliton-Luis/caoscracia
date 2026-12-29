@@ -1144,7 +1144,7 @@ export class Player {
       this.meshGroup.visible = false;
     }
     if (this.viewmodel) {
-      this.viewmodel.visible = alive;
+      this.viewmodel.visible = alive && !this.cloakInvisible;
     }
   }
 
@@ -1348,7 +1348,7 @@ export class Player {
       const hiddenByScope = Boolean(fpAnim?.scoped);
       const isAiming = Boolean(fpAnim?.aiming) && !hiddenByScope;
       const isTransparentSight = Boolean(fpAnim?.transparentSight) && isAiming;
-      this.viewmodel.visible = this.alive && !hiddenByScope && !isFrog(this);
+      this.viewmodel.visible = this.alive && !hiddenByScope && !this.cloakInvisible && !isFrog(this);
 
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
       this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);

@@ -1,4 +1,5 @@
 // As armas que mudam a luta. O jogo chama estas funções e a arma se escolhe pelo dado `fight`.
+import { clearBoomerangGun, launchBoomerang, resolveBoomerangShot, stepBoomerangGun } from './boomerang_gun.js';
 import { applyPunch, resolvePunch, stepPunches } from './boxing_glove.js';
 import { applyBungeeEffect, clearBungees, pullByRope, resolveBungeeShot, stepBungees } from './bungee.js';
 import { resolveFrogShot, showFrog, updateFrogHud } from './frog_form.js';
@@ -6,7 +7,8 @@ import { hostSpit, hostSuck, markPull, pullByVacuum, showSuck, spitVacuum, stepS
 import { clearTanks, spawnStored, stepTanks, TANK_LIMIT } from './vacuum_tank.js';
 
 // Sem tiro próprio, o acerto forjado pelo convidado não vale nada.
-const SHOTS = { frog: resolveFrogShot, rope: resolveBungeeShot, punch: resolvePunch, vacuum: () => [] };
+const SHOTS = { frog: resolveFrogShot, rope: resolveBungeeShot, punch: resolvePunch, vacuum: () => [],
+  boomerangs: resolveBoomerangShot };
 const TRIGGERS = { vacuum: useVacuum };
 const ALT_FIRES = { vacuum: spitVacuum };
 const REQUESTS = { fight_suck_request: hostSuck, fight_spit_request: hostSpit };
@@ -27,6 +29,7 @@ const EFFECTS = {
   fight_pull: markPull,
   fight_tank: setTank,
   fight_spit: spawnStored,
+  fight_boomerang: launchBoomerang,
 };
 
 export const resolveFightShot = (game, shooterId, config, pellets) =>
@@ -63,7 +66,8 @@ export function stepFightWeapons(game, dt) {
     stepPunches(game);
     wakeDummies(game);
   }
-  stepBungees(game, dt);
+  stepBungees(game);
+  stepBoomerangGun(game, dt);
   updateFrogHud(game);
 }
 
@@ -82,6 +86,7 @@ export function showFightHud(game, config) {
 
 export function clearFightWeapons(game) {
   clearBungees(game);
+  clearBoomerangGun(game);
   clearTanks(game);
   game._punches?.clear();
   game._vacuumSucking?.clear();

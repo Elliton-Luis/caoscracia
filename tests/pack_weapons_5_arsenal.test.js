@@ -136,5 +136,6 @@ test('T-55 comp. 8: o banimento sorteia as quatro e o Gun Game não muda', () =>
   const candidates = new RuleVoteRound().banCandidates();
   for (const id of IDS) assert.ok(candidates.includes(id), id);
   assert.deepEqual([...GUN_GAME_WEAPONS], ['minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun',
-    'crossbow', 'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife']);
+    'crossbow', 'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'boomerang_gun',
+    'knife']);
 });

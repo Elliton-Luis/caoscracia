@@ -734,12 +734,13 @@ test('crossbow é hitkill na cabeça, sniper nerfada, lançadores dão dano de i
   assert.equal(WEAPONS.flash_pistol.hitEffect, 'flash');
   assert.equal(WEAPONS.flash_pistol.blindDuration, 3.0);
   const hitVictim = { id: 'v', alive: true, x: 0, y: 0, z: 0, oddStatus: {} };
+  const whites = [];
   const flashGame = Object.assign(Object.create(Game.prototype), {
     localPlayer: hitVictim, players: new Map([['v', hitVictim]]), _flashBlind: 0,
-    ui: { setFlashBlind() {} }, audio: { playFlashbang() {} }, world: { addImpactSparks() {} },
+    ui: { setFlashBlind(opacity) { whites.push(opacity); } }, audio: { playFlashbang() {} }, world: { addImpactSparks() {} },
   });
   flashGame._applyOddWeaponEffect({ kind: 'flash', targetId: 'v', weaponId: 'flash_pistol' });
-  assert.equal(flashGame._flashBlind, 1.0);
+  assert.equal(whites.at(-1), 1);
 
   // 5. Camuflagem Óptica (secundária): invisível 10s, cooldown 30s, aparece imediatamente ao trocar de arma
   assert.ok(WEAPONS.cloak_device.isCloak && WEAPON_CATEGORIES.secondary.includes('cloak_device'));

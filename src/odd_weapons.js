@@ -52,8 +52,8 @@ export const ODD_WEAPONS = [
     { hitEffect: 'levitate', levitateDuration: 5.0, damage: 14, headshotMultiplier: 1.4, rpm: 46, magSize: 2, reloadTime: 2.1, maxRange: 75, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.16, tracerSpeed: 230, soundProfile: 'railgun' }),
   sidearm('russian_roulette', 63, 'Roleta-Russa', 'ROLETA', 'No tambor de 6, uma bala mata quem acertar e outra fere você · 30 dano', 0xf87171,
     { roulette: { selfDamage: 50 }, damage: 40, headshotMultiplier: 1.5, rpm: 80, magSize: 6, reloadTime: 2.4, maxRange: 70, spread: 0.012, adsSpread: 0.003, adsFov: 55, recoilKick: 0.07, cameraKick: 0.028, tracerDuration: 0.09, tracerSpeed: 220, soundProfile: 'shotgun', noBulletHole: false }),
-  sidearm('taser', 64, 'Taser', 'TASER', 'De perto, paralisa o rival por 1s · 11 dano · 1 carga', 0x7dd3fc,
-    { hitEffect: 'stun', stunDuration: 1, damage: 15, headshotMultiplier: 1, magSize: 1, reloadTime: 3, maxRange: 9, spread: 0.008, adsSpread: 0.002, tracerDuration: 0.18, tracerSpeed: 90, soundProfile: 'railgun' }),
+  sidearm('taser', 64, 'Taser', 'TASER', 'Um tiro mata · alcance curto de 9 m · 1 carga', 0x7dd3fc,
+    { hitEffect: 'stun', stunDuration: 1, lethal: true, damage: 15, headshotMultiplier: 1, magSize: 1, reloadTime: 3, maxRange: 9, spread: 0.008, adsSpread: 0.002, tracerDuration: 0.18, tracerSpeed: 90, soundProfile: 'railgun' }),
   sidearm('grapple_gun', 68, 'Gancho', 'GANCHO', 'Acerte uma superfície e puxe-se até ela · Pular solta · 2', 0xe7c98a,
     { rope: true, hook: { pullSpeed: 26 }, maxRange: 35, magSize: 2, rpm: 90, reloadTime: 3, spread: 0, adsSpread: 0, tracerDuration: 0.08, tracerSpeed: 180, soundProfile: 'crossbow' }),
 
@@ -90,7 +90,7 @@ export const ODD_WEAPONS = [
   sidearm('frog_pistol', 74, 'Pistola Sapo', 'SAPO', 'O rival vira sapo por 4s: pequeno, pulando alto e sem atacar · Não fere', 0x4ade80,
     { fight: 'frog', frogDuration: 4, headshotMultiplier: 1, magSize: 2, reloadTime: 3, maxRange: 40, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.2, tracerSpeed: 70 }),
   { id: 'bungee_gun', slot: 75, name: 'Corda Elástica', shortName: 'CORDA', category: 'primary', fight: 'rope',
-    summary: 'Dois acertos ligam um rival a outro, ou a uma parede, por 6s · Não fere', tracerColor: 0xfacc15, damage: 0, rpm: 110,
+    summary: 'Dois acertos ligam um rival a outro, ou a uma parede, por 5s · Não fere', tracerColor: 0xfacc15, damage: 0, rpm: 110,
     pellets: 1, magSize: 2, reloadTime: 3, maxRange: 35, spread: 0.008, adsSpread: 0.002, adsFov: 60, automatic: false,
     moveSpeedMult: 1, recoilKick: 0.035, cameraKick: 0.012, soundProfile: 'crossbow', noBulletHole: true, noTracer: true, rope: true },
   { id: 'vacuum_gun', slot: 76, name: 'Aspirador', shortName: 'ASPIRADOR', category: 'primary', fight: 'vacuum', altFire: true,
@@ -99,6 +99,12 @@ export const ODD_WEAPONS = [
     moveSpeedMult: 0.95, recoilKick: 0, cameraKick: 0, soundProfile: 'wind', noBulletHole: true, noTracer: true },
   sidearm('boxing_glove', 77, 'Luva de Boxe de Mola', 'LUVA', 'O soco de mola arremessa o rival · Quem bate em alguém cai junto', 0xcbd5e1,
     { fight: 'punch', damage: 10, headshotMultiplier: 1, magSize: 1, reloadTime: 1.2, rpm: 60, maxRange: 6, spread: 0, adsSpread: 0, soundProfile: 'throwing_knives', noTracer: true, rope: true, ropeTip: 0xdc2626 }),
+
+  { id: 'boomerang_gun', slot: 78, name: 'Lança-Bumerangues', shortName: 'LANÇA-BUM', category: 'primary', fight: 'boomerangs',
+    summary: '6 bumerangues em rajada · Fazem curva, vão e voltam · Atravessam rivais', tracerColor: 0xf59e0b, damage: 16, rpm: 480,
+    pellets: 1, headshotMultiplier: 1, magSize: 6, reloadTime: 2.6, maxRange: 60, noDistanceFalloff: true, spread: 0, adsSpread: 0,
+    adsFov: 60, automatic: true, moveSpeedMult: 0.98, recoilKick: 0.02, cameraKick: 0.006, soundProfile: 'throwing_knives',
+    noBulletHole: true, noTracer: true },
 
   // Arma secreta: precisa ser a última, para fechar a lista das principais.
   { id: 'chaos_laser', slot: 73, name: 'Raio do Caos', shortName: 'RAIO', category: 'primary', secret: true, laser: true,

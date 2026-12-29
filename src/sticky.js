@@ -1,4 +1,5 @@
 // Granada Cola-Tudo: o host escolhe em quem ou onde ela gruda; todas as máquinas a seguram no lugar.
+import { isCloakedFromView } from './cloak.js';
 import { PLAYER } from './config.js';
 import { MSG } from './network/protocol.js';
 import { bodyScaleOf } from './shrink.js';
@@ -98,6 +99,9 @@ export function stepStickyGrenades(placed) {
   for (const grenade of game.world?.grenades?.values?.() ?? []) {
     if (grenade.grenadeType !== STICKY_ID) continue;
     stepGrenade(game, grenade);
+    // Presa em quem está camuflado, a granada entregaria o lugar. Continua acertável.
+    const carrier = isCarried(grenade) ? game.players.get(grenade.stuck.playerId) : null;
+    if (grenade.group) grenade.group.visible = !isCloakedFromView(game, carrier);
     if (local?.alive && grenade.stuck?.playerId === local.id) carried.push(grenade.fuse);
   }
   updateCountdown(placed, carried);

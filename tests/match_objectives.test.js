@@ -19,7 +19,7 @@ import { World } from '../src/world.js';
 import { ScopeAim } from '../src/scope_aim.js';
 
 const ORDER = ['minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
-  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'knife'];
+  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', 'boomerang_gun', 'knife'];
 const EXCLUDED = ['rocket_fiesta', 'knives_only', 'random_weapon_kill', 'ban_weapon'];
 
 // ---- Dublês ----
@@ -241,7 +241,7 @@ test('comp. 3: os modos novos ordenam por objectiveScore e desempatam por kills,
 
 // ---- Gun Game: regra pura ----
 
-test('decisão: as 15 armas seguem a ordem do contrato e desconhecido usa a primeira', () => {
+test('decisão: as 16 armas seguem a ordem dos contratos e desconhecido usa a primeira', () => {
   assert.deepEqual(GUN_GAME_WEAPONS.map((w) => w.id ?? w), ORDER);
   const round = roundWith(GunGameRound, 'a', 'b');
   assert.equal(round.weaponFor('a'), 'minigun');
@@ -261,7 +261,7 @@ test('comp. 6 e 9: só a arma atual avança; outra arma, utilitária ou null nã
 });
 
 test('T-25 comp. 5 e 7: a faca antes da última arma não muda o placar de ninguém', () => {
-  for (const score of [0, 1, 13]) {
+  for (const score of [0, 1, 14]) {
     const round = roundWith(GunGameRound, 'a', 'b');
     advance(round, 'a', score);
     advance(round, 'b', 2, 'a');
@@ -270,23 +270,23 @@ test('T-25 comp. 5 e 7: a faca antes da última arma não muda o placar de ningu
   }
 });
 
-test('T-25 comp. 4, 6 e 7: com 14 a faca leva a 15, vence e a vítima não perde arma', () => {
+test('T-25 comp. 4, 6 e 7: com 15 a faca leva a 16, vence e a vítima não perde arma', () => {
   const round = roundWith(GunGameRound, 'a', 'b');
   advance(round, 'b', 3, 'a');
-  advance(round, 'a', 14);
+  advance(round, 'a', 15);
   assert.equal(round.weaponFor('a'), 'knife');
   assert.equal(kill(round, 'a', 'b', 'knife'), true);
-  assert.deepEqual([round.score('a'), round.score('b')], [15, 3]);
+  assert.deepEqual([round.score('a'), round.score('b')], [16, 3]);
   assert.equal(round.snapshot().winnerId, 'a');
   assert.equal(kill(round, 'b', 'a', 'minigun'), false);
-  assert.equal(round.score('a'), 15);
+  assert.equal(round.score('a'), 16);
 });
 
-test('T-25 comp. 6: com 14, outra arma não vence', () => {
+test('T-25 comp. 6: com 15, outra arma não vence', () => {
   const round = roundWith(GunGameRound, 'a', 'b');
-  advance(round, 'a', 14);
+  advance(round, 'a', 15);
   assert.equal(kill(round, 'a', 'b', 'pistol9mm'), false);
-  assert.equal(round.score('a'), 14);
+  assert.equal(round.score('a'), 15);
   assert.equal(round.snapshot().winnerId, null);
 });
 
@@ -445,16 +445,16 @@ test('T-25 comp. 5: eliminação com a faca no host antes da última arma não m
   assert.equal(sent.some((m) => m.type === MSG.OBJECTIVE_STATE), false);
 });
 
-test('T-25 comp. 6: a 14ª arma concluída põe a faca na mão, local e remota', (t) => {
+test('T-25 comp. 6: a 15ª arma concluída põe a faca na mão, local e remota', (t) => {
   const { game } = createGame(t);
-  advance(game.objectiveRound, 'a', 13);
-  advance(game.objectiveRound, 'b', 13, 'a');
-  hit(game, 'a', 'b', 'pistol9mm');
-  assert.equal(scoreOf(game, 'a'), 14);
+  advance(game.objectiveRound, 'a', 14);
+  advance(game.objectiveRound, 'b', 14, 'a');
+  hit(game, 'a', 'b', 'boomerang_gun');
+  assert.equal(scoreOf(game, 'a'), 15);
   assert.equal(game.weapon.config.id, 'knife');
   assert.equal(game.players.get('a').weaponId, 'knife');
   revive(game, 'a');
-  hit(game, 'b', 'a', 'pistol9mm');
+  hit(game, 'b', 'a', 'boomerang_gun');
   assert.equal(game.players.get('b').weaponId, 'knife');
 });
 
@@ -471,7 +471,7 @@ test('T-25 comp. 9: um disparo que elimina duas pessoas avança uma arma só', (
 
 test('comp. 8: golpe vencedor publica DEATH, OBJECTIVE_STATE e MATCH_END e poupa a outra vítima', (t) => {
   const { game, sent, el, elements } = createGame(t, { ids: ['a', 'b', 'c'] });
-  promote(game, 'a', 14);
+  promote(game, 'a', 15);
   game.players.get('a').setWeaponModel('knife');
   sent.length = 0;
   stab(game, 'a', 'b', 'c');
@@ -481,9 +481,9 @@ test('comp. 8: golpe vencedor publica DEATH, OBJECTIVE_STATE e MATCH_END e poupa
   const end = sent.find((m) => m.type === MSG.MATCH_END);
   assert.equal(end.winnerId, 'a');
   assert.equal(end.rankings[0].id, 'a');
-  assert.equal(end.rankings[0].objectiveScore, 15);
+  assert.equal(end.rankings[0].objectiveScore, 16);
   assert.equal(end.rankings.find((p) => p.id === 'b').deaths, 1, 'a última morte entra no ranking');
-  assert.match(el.matchEndWinner.textContent, /Ana \(15 armas · 1 kills\)/);
+  assert.match(el.matchEndWinner.textContent, /Ana \(16 armas · 1 kills\)/);
   assert.match(el.matchEndStatus.textContent, /Gun Game concluído!/);
   assert.doesNotMatch(el.matchEndStatus.textContent, /Tempo esgotado/);
   assert.ok(Object.values(elements).some((e) => e.textContent === 'Armas'), 'coluna Armas');
@@ -575,7 +575,7 @@ test('comp. 10 e corrida: o host recusa tiro de arma antiga ou de fora e aceita 
 
 test('T-25 comp. 5: antes da última arma o host recusa troca, golpe, poder e arremesso com a faca', (t) => {
   const { game, sent } = createGame(t);
-  promote(game, 'b', 13, 'a');
+  promote(game, 'b', 14, 'a');
   const b = game.players.get('b');
   b.setWeaponModel('pistol9mm');
   for (const weaponId of ['knife', 'ak47', 'katana']) {
@@ -600,11 +600,11 @@ test('T-25 comp. 5: antes da última arma o host recusa troca, golpe, poder e ar
 
 test('T-25 comp. 6: na última arma o host aceita o golpe de faca e ele vence', (t) => {
   const { game } = createGame(t);
-  promote(game, 'b', 14, 'a');
+  promote(game, 'b', 15, 'a');
   game.players.get('b').setWeaponModel('knife');
   game.players.get('a').health = 10;
   game._handleIncomingMelee('b', { type: MSG.MELEE_ATTACK, weaponId: 'knife', hits: [{ victimId: 'a' }] });
-  assert.equal(scoreOf(game, 'b'), 15);
+  assert.equal(scoreOf(game, 'b'), 16);
   assert.equal(game.objectiveState.winnerId, 'b');
 });
 
@@ -618,7 +618,7 @@ test('comp. 10: utilitárias bloqueadas no lançamento local e no pedido do clie
 });
 
 test('T-25 comp. 8: teclas 1, 2 e 3 e a roda mantêm a arma atual sem pedir troca; M não abre o arsenal', (t) => {
-  for (const [score, weaponId] of [[0, 'minigun'], [13, 'pistol9mm'], [14, 'knife']]) {
+  for (const [score, weaponId] of [[0, 'minigun'], [13, 'pistol9mm'], [14, 'boomerang_gun'], [15, 'knife']]) {
     const { game, sent } = createGame(t, { isHost: false, localId: 'b' });
     receiveState(game, score);
     let callbacks;
@@ -756,9 +756,9 @@ test('comp. 15 e 19: index.html tem os sete objetivos e o relógio inicial em 15
   assert.match(html, /id="rule-vote-timer">15s</);
 });
 
-test('comp. 16: o HUD do Gun Game mostra a posição da arma atual, no máximo 15', (t) => {
+test('comp. 16: o HUD do Gun Game mostra a posição da arma atual, no máximo 16', (t) => {
   const { game, el } = createGame(t, { isHost: false, localId: 'b' });
-  for (const [score, text] of [[0, '🔫 Arma 1/15 · '], [3, '🔫 Arma 4/15 · Sniper'], [15, '🔫 Arma 15/15 · ']]) {
+  for (const [score, text] of [[0, '🔫 Arma 1/16 · '], [3, '🔫 Arma 4/16 · Sniper'], [16, '🔫 Arma 16/16 · ']]) {
     game._onEventMessage('a', { type: MSG.OBJECTIVE_STATE, mapId: 'arena',
       state: { objective: 'gungame', scores: [['b', score]], leaderId: null, winnerId: null } });
     assert.ok(el.flagHud.textContent.startsWith(text), `${score}: ${el.flagHud.textContent}`);
@@ -858,7 +858,7 @@ function assertMarkerOnLeader({ game, markers }, label) {
   }
 }
 
-test('comp. 14: o marcador aparece sobre o líder vivo, também invisível ou camuflado', (t) => {
+test('comp. 14 e T-67 comp. 9: o marcador aparece sobre o líder vivo, também invisível; camuflado, some', (t) => {
   const context = markerGame(t);
   const { lead, frame, leader, markers } = context;
   lead('a');
@@ -870,7 +870,10 @@ test('comp. 14: o marcador aparece sobre o líder vivo, também invisível ou ca
   leader.chaosInvisible = false;
   leader.cloakInvisible = true;
   frame();
-  assertMarkerOnLeader(context, 'camuflado');
+  assert.equal(markers().length, 0, 'camuflado');
+  leader.cloakInvisible = false;
+  frame();
+  assertMarkerOnLeader(context, 'sem camuflagem');
 });
 
 test('comp. 14: sem marcador sem líder, para o próprio líder e com o líder morto', (t) => {
@@ -986,11 +989,11 @@ test('comp. 5: a revanche (LOBBY_TO_VOTE e MATCH_START) zera placar e arma', (t)
   assert.equal(game.weapon.config.id, 'minigun');
 });
 
-test('T-25 comp. 6: no cliente, chegar a 14 põe a faca na mão sem pedir troca ao host', (t) => {
+test('T-25 comp. 6: no cliente, chegar a 15 põe a faca na mão sem pedir troca ao host', (t) => {
   const { game, sent } = createGame(t, { isHost: false, localId: 'b' });
   receiveState(game, 13);
   sent.length = 0;
-  receiveState(game, 14);
+  receiveState(game, 15);
   assert.equal(game.weapon.config.id, 'knife');
   assert.equal(game.players.get('b').weaponId, 'knife');
   assert.deepEqual(sent.filter((m) => m.type === MSG.WEAPON_CHANGE), []);

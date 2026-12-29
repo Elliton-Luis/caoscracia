@@ -3,19 +3,25 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MSG } from '../src/network/protocol.js';
 import { inject, shotMessage } from './pack_weapons_1_range.js';
-import { connect, deliver, match, place, player, sentOf } from './fake_party_game.js';
+import { connect, deliver, match, place, player, rules, sentOf } from './fake_party_game.js';
 
-// "a" e "c" têm Taser; "b" é o alvo. probe() diz se o host aceita um tiro de "b" agora.
+// "a" e "c" têm Taser; "b" é o alvo e sobrevive pela Segunda Chance (task 69). probe() diz se o host aceita um tiro de "b".
 async function room(t) {
   const host = await match(t, { ids: ['a', 'c', 'd'] });
   const guest = await connect(t, host, 'b');
-  place(host, 'b', 27, 27);
+  // Desde a task 69 o host confere o alcance do Taser: os atiradores ficam a 3 m do alvo.
+  place(host, 'b', 0, -3);
+  place(host, 'a', 0, 0);
+  place(host, 'c', 0, 0);
+  place(host, 'd', 27, 27);
+  for (const peer of [host, guest]) rules(peer, 'second_chance');
   const advance = (ms) => { host.game._gameTimeMs += ms; guest.game._gameTimeMs += ms; };
   const shock = (shooterId) => {
     player(host, 'b').health = 100;
+    delete player(host, 'b').oddStatus.secondChanceUsed;
     assert.equal(inject(host, shotMessage('taser', 'b'), 0, shooterId), true, `${shooterId} recusado`);
     deliver(host, guest);
-    assert.equal(player(host, 'b').health, 89, 'o dano não contou');
+    assert.equal(player(host, 'b').health, 1, 'o dano não contou');
   };
   const probe = () => {
     player(host, 'd').health = 100;

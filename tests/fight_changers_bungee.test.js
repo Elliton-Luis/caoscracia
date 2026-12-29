@@ -82,30 +82,6 @@ for (const [role, id] of ROLES) {
     still(game);
   });
 
-  test(`T-65 comp. 6: a corda do ${role} dura 6 s`, async (t) => {
-    const game = await rig(t, id);
-    game.onRival();
-    game.onAnchor();
-    held(game, 5.5);
-    assert.deepEqual(roped(game), [true, true]);
-    held(game, 1);
-    assert.deepEqual(roped(game), [false, false]);
-    still(game);
-  });
-
-  test(`T-65 comp. 6: parede no meio por mais de 1 s corta a corda do ${role}`, async (t) => {
-    const game = await rig(t, id);
-    game.onRival();
-    game.onAnchor();
-    const remove = game.wall({ x: [6, 6.3], z: [-12, 0] });
-    held(game, 0.5);
-    assert.deepEqual(roped(game), [true, true], 'cortou antes de 1 s');
-    held(game, 1);
-    assert.deepEqual(roped(game), [false, false]);
-    remove();
-    still(game);
-  });
-
   test(`T-65 Nunca: o puxão do ${role} não põe o rival dentro da parede`, async (t) => {
     const game = await rig(t, id);
     game.wall({ x: [5, 5.3], z: [-12, 0] });

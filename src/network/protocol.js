@@ -134,6 +134,7 @@ export function createShotMessage(shooterId, weaponId, origin, pellets, charge) 
       hitRocketId: p.hitRocketId || null,
       hitGrenadeId: p.hitGrenadeId || null,
       ...(p.hitPlacedId ? { hitPlacedId: p.hitPlacedId } : {}),
+      ...(p.aimPoint ? { aimPoint: { x: round3(p.aimPoint.x), y: round3(p.aimPoint.y), z: round3(p.aimPoint.z) } } : {}),
       isHead: Boolean(p.isHead),
       hitZone: p.hitZone || null,
       distance: p.distance !== undefined ? round3(p.distance) : 0,

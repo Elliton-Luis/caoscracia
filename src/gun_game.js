@@ -4,7 +4,8 @@ export const GUN_GAME_KNIFE = 'knife';
 
 export const GUN_GAME_WEAPONS = Object.freeze([
   'minigun', 'bazooka', 'railgun', 'sniper', 'ak47', 'm4a1', 'shotgun', 'crossbow',
-  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm', GUN_GAME_KNIFE,
+  'flamethrower', 'smg', 'grenade_launcher', 'deagle', 'uzi', 'pistol9mm',
+  'boomerang_gun', GUN_GAME_KNIFE,
 ]);
 
 export const GUN_GAME_EXCLUDED_RULES = Object.freeze([...new Set([

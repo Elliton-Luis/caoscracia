@@ -61,10 +61,12 @@ export const BASE_WEAPONS = [
     soundProfile: 'sniper',
   },
   {
-    id: 'compound_bow', slot: 62, name: 'Arco Composto', shortName: 'ARCO', summary: 'Segure para carregar e solte · até 66 de dano · Silencioso',
+    id: 'compound_bow', slot: 62, name: 'Arco Composto', shortName: 'ARCO', summary: 'Segure para carregar e solte · até 66 de dano · Silencioso · flecha guiada',
     rpm: 100, damage: 88, pellets: 1, headshotMultiplier: 1.5, magSize: 1, reloadTime: 0.6,
     maxRange: 120, automatic: false, spread: 0.008, adsSpread: 0.001, adsFov: 50, moveSpeedMult: 1,
     charge: { time: 0.9, minDamage: 22, minRange: 30 },
+    nearMissRadius: 1.2,
+    arrowGuide: true,
     tracerDuration: 0.12, tracerSpeed: 110, tracerColor: 0xd6a760, recoilKick: 0.025, cameraKick: 0.008,
     soundProfile: 'crossbow', silenced: true,
     handPose: { model: 'compound_bow', hip: [0.2, -0.17, -0.66], aim: [0.18, -0.115, -0.88] },

@@ -1,4 +1,5 @@
 // Luva de Boxe de Mola: o soco arremessa; o host acompanha o voo e confere a batida.
+import { isCloakedFromView } from './cloak.js';
 import { applyBeamPush, beamDirection, eyeOf, seesVictim } from './chaos_laser.js';
 import { isPinned } from './chaos_laser_contact.js';
 import { canAffect } from './fight_admit.js';
@@ -54,7 +55,9 @@ export function applyPunch(game, { targetId, direction }) {
   if (!victim?.alive) return;
   game.party.shoved(victim.id);
   game.audio.playMeleeHit(true);
-  game.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1 * bodyScaleOf(victim), z: victim.z }, null, 0xef4444, 14);
+  if (!isCloakedFromView(game, victim)) {
+    game.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1 * bodyScaleOf(victim), z: victim.z }, null, 0xef4444, 14);
+  }
   // Só a máquina que move o corpo aplica o empurrão.
   if (victim === game.localPlayer || victim.isDummy) applyBeamPush(victim, direction, false, PUNCH_SPEED);
 }
@@ -85,6 +88,7 @@ function crash(game, punch, flyer, other) {
     stun(game, player, CRASH_STUN_MS, punch.weaponId);
     game._hostProcessHit(punch.attackerId, player.id, CRASH_DAMAGE, false, false, punch.weaponId);
   }
+  if (isCloakedFromView(game, other)) return;
   game.world.addImpactSparks({ x: other.x, y: other.y + 1, z: other.z }, null, WEAPONS[punch.weaponId].tracerColor, 20);
 }
 

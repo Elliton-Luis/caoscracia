@@ -13,7 +13,7 @@ const MAX_FLIGHT_SECONDS = 3;
 const HIT_REACH = 0.45;
 const CATCH_REACH = 0.6;
 const CHEST_HEIGHT = 0.95;
-const SPIN_SPEED = 22;
+export const SPIN_SPEED = 22;
 // Inclinado para quem arremessa ver a forma, e não só o perfil.
 const FLIGHT_TILT = 0.45;
 
@@ -23,7 +23,7 @@ const flightsOf = (game) => (game._boomerangs ??= new Map());
 
 export const isBoomerangAway = (game, ownerId, weaponId) => game._boomerangs?.get(ownerId)?.weaponId === weaponId;
 
-function buildMesh(weaponId, yaw) {
+export function buildBoomerangMesh(weaponId, yaw) {
   material ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const blade = new THREE.Mesh(createExtrudedWeaponGeometry(weaponId), material);
   blade.rotation.z = Math.PI / 2;
@@ -54,7 +54,7 @@ export function throwBoomerang(game, owner, cfg, direction) {
 }
 
 function launch(game, owner, { weaponId, armed, direction }) {
-  const { holder: mesh, spinner } = buildMesh(weaponId, owner.yaw);
+  const { holder: mesh, spinner } = buildBoomerangMesh(weaponId, owner.yaw);
   const position = computeEyePoint(owner);
   mesh.position?.set(position.x, position.y, position.z);
   game.scene?.add(mesh);
@@ -100,6 +100,11 @@ function advance(game, flight, owner, dt) {
     if (!clear || flight.traveled >= WEAPONS[flight.weaponId].skill.range) flight.returning = true;
     return false;
   }
+  return flyBack(game, position, direction, owner, step);
+}
+
+// Um passo da volta, por dentro das paredes. Devolve verdadeiro quando o voo acaba.
+export function flyBack(game, position, direction, owner, step) {
   const gap = {
     x: owner.x - position.x, y: owner.y + CHEST_HEIGHT * bodyScaleOf(owner) - position.y, z: owner.z - position.z,
   };
@@ -114,10 +119,11 @@ function advance(game, flight, owner, dt) {
   return false;
 }
 
-function hitRivals(game, ownerId, flight, from) {
+// Devolve verdadeiro quando um Escudo aparou o bumerangue.
+export function hitRivals(game, ownerId, flight, from, damage) {
+  let parried = false;
   const hits = flight.hits[flight.returning ? 1 : 0];
   const { position, direction } = flight;
-  const { damage } = WEAPONS[flight.weaponId].skill;
   if (game.placed) hitItemsWithThrown(game.placed, from, position, HIT_REACH, damage, ownerId, flight.hitItems);
   for (const victim of game.players.values()) {
     if (victim.id === ownerId || !victim.alive || hits.has(victim.id)) continue;
@@ -129,9 +135,10 @@ function hitRivals(game, ownerId, flight, from) {
       game.world.getColliders())) continue;
     hits.add(victim.id);
     const source = { x: victim.x - direction.x, z: victim.z - direction.z };
-    if (absorbsShot(game, ownerId, victim, damage, source)) continue;
-    game._hostProcessHit(ownerId, victim.id, damage, false, false, flight.weaponId);
+    if (absorbsShot(game, ownerId, victim, damage, source)) parried = true;
+    else game._hostProcessHit(ownerId, victim.id, damage, false, false, flight.weaponId);
   }
+  return parried;
 }
 
 // A arma some da mão enquanto está no ar.
@@ -165,7 +172,7 @@ export function stepBoomerangs(game, dt) {
     }
     flight.mesh.position?.set(flight.position.x, flight.position.y, flight.position.z);
     flight.spinner.rotation.y += SPIN_SPEED * dt;
-    if (game.isHost && flight.armed) hitRivals(game, ownerId, flight, from);
+    if (game.isHost && flight.armed) hitRivals(game, ownerId, flight, from, WEAPONS[flight.weaponId].skill.damage);
   }
   showHeldBoomerangs(game);
 }

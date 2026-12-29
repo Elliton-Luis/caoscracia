@@ -18,7 +18,10 @@ import { NextMatchController } from './next_match_controller.js';
 import { PartyController } from './party_controller.js';
 import { areAllies } from './teams.js';
 import { applyNearMiss } from './near_miss.js';
+import { drawGuidedArrow, isPoint } from './arrow_curve.js';
 import { admitCharge, chargedWeapon, limitPelletsToRange } from './charge_shot.js';
+import { isCloakedFromView } from './cloak.js';
+import { blindByPistol, clearBlind, clearPistolBlind, resetBlind, stepBlind } from './blind.js';
 import { hitsRival, maxFireRateBoost } from './hit_streak.js';
 import { applyLotteryShot, hostFireIncomingLottery, requestLotteryShot, spawnOwnConfetti } from './lottery_effects.js';
 import { creditDamage, isLotteryProjectile } from './lottery_shot.js';
@@ -272,7 +275,7 @@ export class Game {
     this._smokeClouds = new Map();
     this._pendingExplosions = [];
     this._pendingBurst = null;
-    this._flashBlind = 0;
+    resetBlind(this);
     this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
@@ -1050,7 +1053,7 @@ export class Game {
     this._firePatches.clear();
     this._smokeClouds?.clear();
     this._pendingExplosions = [];
-    this._flashBlind = 0;
+    resetBlind(this);
     this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this._mapVoteOpen = false;
@@ -1443,7 +1446,7 @@ export class Game {
     this.coup.start();
     this._pendingExplosions = [];
     this.roulette.clear();
-    this._flashBlind = 0;
+    resetBlind(this);
     this._cloakReadyAt = 0;
     this._secretPortalCooldown = 0;
     this.ui.setFlashBlind(0);
@@ -1657,6 +1660,7 @@ export class Game {
   _applyMatchEnd(rankings, winnerId = null, teamResult = null) {
     this._matchEnded = true;
     this.placed.clear();
+    clearBlind(this);
     this._matchRemainingSec = 0;
     this._resetRuleRound();
     this._setScoped(false);
@@ -2011,7 +2015,7 @@ export class Game {
     this._updateBlink(player);
     player.chaosHeadScale = headScale ?? 1;
     player.chaosBodyScale = playerScale ?? 1;
-    player.meshGroup.visible = !player.chaosInvisible && (player.alive || Boolean(player.ragdoll?.active));
+    player.meshGroup.visible = !player.chaosInvisible && !player.cloakInvisible && (player.alive || Boolean(player.ragdoll?.active));
     if (forcedWeapon) {
       player.weaponBeforeChaos ??= player.weaponId;
       if (player.weaponId !== forcedWeapon) player.setWeaponModel(forcedWeapon);
@@ -2033,7 +2037,7 @@ export class Game {
   }
 
   _leaveBlinkDust(player) {
-    if (!player.chaosInvisible || Math.hypot(player.vx, player.vz) < BLINK_DUST_MIN_SPEED) return;
+    if (!player.chaosInvisible || player.cloakInvisible || Math.hypot(player.vx, player.vz) < BLINK_DUST_MIN_SPEED) return;
     if (this._gameTimeMs < (player.oddStatus.nextDustAt ?? 0)) return;
     player.oddStatus.nextDustAt = this._gameTimeMs + BLINK_DUST_INTERVAL_MS;
     this.world.addSmokePuff({ x: player.x, y: player.y + 0.1, z: player.z },
@@ -2659,7 +2663,7 @@ export class Game {
         const target = this.players.get(msg.playerId);
         if (target) {
           target.spawnProtectionTimer = 0;
-          this.world.addImpactSparks({ x: target.x, y: target.y + 1.1, z: target.z }, null, 0x38bdf8, 12);
+          if (!isCloakedFromView(this, target)) this.world.addImpactSparks({ x: target.x, y: target.y + 1.1, z: target.z }, null, 0x38bdf8, 12);
           if (target.id === this.localPlayer?.id) {
             this.ui.setSpawnProtection(false);
           }
@@ -2791,7 +2795,7 @@ export class Game {
       } else if (p.hitNormal && !weaponCfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
-      } else if (p.hitPlayerId) {
+      } else if (p.hitPlayerId && !isCloakedFromView(this, this.players.get(p.hitPlayerId))) {
         this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
       } else if (p.hitGrenadeId) {
         this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
@@ -3319,14 +3323,11 @@ export class Game {
       p.oddStatus.overdrive = { until: this._gameTimeMs + durationMs, speedBoost: WEAPONS.overdrive_pistol.speedBoost };
     }
     if (kind === 'flash') {
-      if (p === this.localPlayer) {
-        const blindSec = WEAPONS[weaponId]?.blindDuration ?? 3.0;
-        const strength = blindSec / GRENADES.flash.blindDuration;
-        this._flashBlind = Math.max(this._flashBlind, strength);
-        this.ui.setFlashBlind(Math.min(1, this._flashBlind));
+      if (p === this.localPlayer && p.alive) {
+        blindByPistol(this, WEAPONS[weaponId]?.blindDuration ?? 3.0);
         this.audio.playFlashbang(1);
       }
-      this.world.addImpactSparks({ x: p.x, y: p.y + 1.4, z: p.z }, null, 0xfef9c3, 10);
+      if (!isCloakedFromView(this, p)) this.world.addImpactSparks({ x: p.x, y: p.y + 1.4, z: p.z }, null, 0xfef9c3, 10);
       return;
     }
     if (kind === 'levitate') {
@@ -3337,8 +3338,10 @@ export class Game {
         p.grounded = false;
       }
       const center = this._weaponEffectCenter(p);
-      this.world.addWindBurst?.(center, 1.8, 0xc084fc);
-      this.world.addSmokePuff(center, { color: 0xc084fc, startScale: 0.7, endScale: 2.2, duration: 0.7, maxOpacity: 0.75, vy: 1.4 });
+      if (!isCloakedFromView(this, p)) {
+        this.world.addWindBurst?.(center, 1.8, 0xc084fc);
+        this.world.addSmokePuff(center, { color: 0xc084fc, startScale: 0.7, endScale: 2.2, duration: 0.7, maxOpacity: 0.75, vy: 1.4 });
+      }
       this.audio?.playWindBurst?.(p === this.localPlayer, false, p === this.localPlayer ? null : center);
       return;
     }
@@ -3348,8 +3351,11 @@ export class Game {
         p.cloakUntil = this._gameTimeMs + dur;
         p.cloakInvisible = true;
       }
-      this.world.addSmokePuff({ x: p.x, y: p.y + 1.0, z: p.z }, { color: 0xa5b4fc, startScale: 0.7, endScale: 1.5, duration: 0.45 });
-      if (p === this.localPlayer) this.audio.playWindBurst(true, true);
+      // A fumaça entregaria o lugar: só quem se camufla recebe o aviso.
+      if (p === this.localPlayer) {
+        this.world.addSmokePuff({ x: p.x, y: p.y + 1.0, z: p.z }, { color: 0xa5b4fc, startScale: 0.7, endScale: 1.5, duration: 0.45 });
+        this.audio.playWindBurst(true, true);
+      }
       return;
     }
     if (kind === 'reveal') {
@@ -3372,7 +3378,7 @@ export class Game {
         p.grounded = false;
       }
     }
-    this.world.addWindBurst({ x: p.x, y: p.y + 0.8, z: p.z }, 0.95, color);
+    if (!isCloakedFromView(this, p)) this.world.addWindBurst({ x: p.x, y: p.y + 0.8, z: p.z }, 0.95, color);
     if (p === this.localPlayer) this.audio.playWindBurst(true, true);
   }
 
@@ -3399,7 +3405,8 @@ export class Game {
       }
       ({ config: weaponCfg, pellets } = shot);
     }
-    if (weaponCfg.hitEffect === 'harpoon') pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
+    // Quem puxa ou mata com um tiro não vale além do alcance nem através da parede.
+    if (weaponCfg.hitEffect === 'harpoon' || weaponCfg.lethal) pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
     // As quicadas do raio são conferidas antes de qualquer efeito.
     if (weaponCfg.laser) pellets = admitLaserPellets(this, shooterId, weaponCfg, pellets);
     if (weaponCfg.fight) pellets = resolveFightShot(this, shooterId, weaponCfg, pellets);
@@ -3482,7 +3489,8 @@ export class Game {
       }
       const victim = this.players.get(victimId);
       const healthBefore = victim?.health;
-      const damage = bullet === 'lethal' && victim ? lethalDamage(victim) : totalDamage;
+      const lethal = bullet === 'lethal' || weaponCfg.lethal;
+      const damage = lethal && victim ? lethalDamage(victim) : totalDamage;
       this._hostProcessHit(shooterId, victimId, damage, Boolean(headByVictim.get(victimId)), false, weaponCfg.id);
       if (victim && victim.health < healthBefore) {
         if (bullet === 'lethal') this._hostAnnounceBullet(shooterId, bullet);
@@ -3651,7 +3659,7 @@ export class Game {
       if (crystalHit) return;
       if (victim.hasMovedSinceSpawn) {
         victim.spawnProtectionTimer = 0;
-        this.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1, z: victim.z }, null, 0x38bdf8, 12);
+        if (!isCloakedFromView(this, victim)) this.world.addImpactSparks({ x: victim.x, y: victim.y + 1.1, z: victim.z }, null, 0x38bdf8, 12);
         this.net.broadcastEvent({ type: MSG.SHIELD_BREAK, playerId: victim.id });
         if (victim.id === this.localPlayer?.id) {
           this.ui.setSpawnProtection(false);
@@ -3859,7 +3867,7 @@ export class Game {
     victim.health = msg.health;
     this._revealBlinking(victim);
     this.party.shoved(victim.id);
-    if (msg.savedBySecondChance) {
+    if (msg.savedBySecondChance && !isCloakedFromView(this, victim)) {
       this.world.addWindBurst({ x: victim.x, y: victim.y + 0.9, z: victim.z }, 1.3, 0x86efac);
     }
 
@@ -3895,7 +3903,7 @@ export class Game {
         victim.grounded = false;
         if (victim === this.localPlayer) this._addScreenShake(0.38);
       }
-      this.world.addWindBurst?.({ x: victim.x, y: victim.y + 1.0, z: victim.z }, 2.6, 0xf87171);
+      if (!isCloakedFromView(this, victim)) this.world.addWindBurst?.({ x: victim.x, y: victim.y + 1.0, z: victim.z }, 2.6, 0xf87171);
     }
 
     if (msg.victimId === this.localPlayer?.id) {
@@ -3919,12 +3927,14 @@ export class Game {
     } else {
       victim.triggerHitFlash();
       // Faíscas vermelhas visíveis no adversário para deixar claro que o hit acertou!
-      this.world.addImpactSparks(
-        { x: victim.x, y: victim.y + (msg.isHead ? 1.6 : 1.1), z: victim.z },
-        null,
-        0xff2a2a,
-        msg.isHead ? 10 : 5
-      );
+      if (!victim.cloakInvisible) {
+        this.world.addImpactSparks(
+          { x: victim.x, y: victim.y + (msg.isHead ? 1.6 : 1.1), z: victim.z },
+          null,
+          0xff2a2a,
+          msg.isHead ? 10 : 5
+        );
+      }
     }
 
     // Regra Troca-Troca: troca as posições sincronizadas
@@ -3958,6 +3968,7 @@ export class Game {
       victim.deaths = msg.victimDeaths;
     }
     victim.killStreak = 0;
+    if (victim === this.localPlayer) clearPistolBlind(this);
 
     victim.health = 0;
     victim.spawnProtectionTimer = 0;
@@ -4068,6 +4079,7 @@ export class Game {
     this._refreshScoreboard();
 
     if (player.id === this.localPlayer?.id) {
+      clearPistolBlind(this);
       this._clearLocalDeathRagdoll();
       this._deathCamRise = 0;
       this.weapon.reset();
@@ -4183,10 +4195,7 @@ export class Game {
         if (!this._ruleVoteOpen) {
           this._cameraKick = Math.max(0, this._cameraKick - frameDt * 0.28);
           this._screenShake = Math.max(0, this._screenShake - frameDt * 2.4);
-          if (this._flashBlind > 0) {
-            this._flashBlind = Math.max(0, this._flashBlind - frameDt / GRENADES.flash.blindDuration);
-            this.ui.setFlashBlind(this._flashBlind);
-          }
+          stepBlind(this, frameDt);
           if (this.localPlayer && !this.localPlayer.alive) {
             this._deathCamRise = Math.min(7.5, this._deathCamRise + frameDt * 2.2);
           }
@@ -4670,7 +4679,7 @@ export class Game {
             player._lavaTimer = (player._lavaTimer || 0) + dt;
             if (player._lavaTimer >= 0.5) {
               player._lavaTimer -= 0.5;
-              this.world.addFirePuff(
+              if (!isCloakedFromView(this, player)) this.world.addFirePuff(
                 { x: player.x, y: 0.2, z: player.z },
                 { color: 0xf97316, startScale: 0.45, endScale: 1.1, duration: 0.35, vy: 1.2 }
               );
@@ -5435,6 +5444,7 @@ export class Game {
         // > 1.0 mantém a tela 100% branca por ~1.5s antes de começar a voltar a visão
         const blindStrength = lookDot > 0.1 ? 1.55 : (0.85 + distFactor * 0.55);
         this._flashBlind = Math.max(this._flashBlind, blindStrength);
+        this._flashFade = GRENADES.flash.blindDuration;
         this.ui.setFlashBlind(Math.min(1, this._flashBlind));
         this.audio.playFlashbang(1);
       } else {
@@ -6118,6 +6128,8 @@ export class Game {
     ).map((pellet) => applyNearMiss(pellet, {
       origin, shooter: local, players: this.players,
       colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
+      maxRange: cfg.charge ? cfg.maxRange : Infinity,
+      guided: cfg.arrowGuide,
     })).map((pellet) => pierceThinWall(this, { config: cfg, origin, pellet, targetMeshes }));
     const stopped = this.world.clipShot?.(origin, pellets) ?? pellets;
     if (cfg.laser) applyLaserRecoil(this, local, origin, stopped[0], _shotDir);
@@ -6160,7 +6172,7 @@ export class Game {
       if (p.hitNormal && !cfg.noBulletHole) {
         this.world.addBulletHole(p.hitPoint, p.hitNormal);
         this.world.addImpactSparks(p.hitPoint, p.hitNormal, 0xfde047, sparkPerPellet);
-      } else if (p.hitPlayerId) {
+      } else if (p.hitPlayerId && !isCloakedFromView(this, this.players.get(p.hitPlayerId))) {
         this.world.addImpactSparks(p.hitPoint, null, 0xef4444, sparkPerPellet);
       } else if (p.hitGrenadeId) {
         this.world.addImpactSparks(p.hitPoint, null, 0xfde047, sparkPerPellet);
@@ -6189,6 +6201,10 @@ export class Game {
 
   _drawWeaponTracer(from, pellet, cfg) {
     if (cfg.noTracer) return;
+    if (cfg.arrowGuide && isPoint(pellet.aimPoint)) {
+      drawGuidedArrow(this.world, from, pellet, cfg);
+      return;
+    }
     let start = from;
     const bounceLimit = getRicochetLimit(cfg, this._chaosEffects);
     if (bounceLimit && Array.isArray(pellet.bouncePoints)) {

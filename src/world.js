@@ -525,7 +525,7 @@ export class World {
       this.group.add(group);
     }
     const flag = this.flagVisual;
-    flag.visible = Boolean(state && (!state.carrierId || (carrier?.alive && carrier.id !== localId)));
+    flag.visible = Boolean(state && (!state.carrierId || (carrier?.alive && !carrier.cloakInvisible && carrier.id !== localId)));
     if (!flag.visible) return;
     const point = carrier || state.position;
     flag.position.set(point.x, point.y + (carrier ? 1.5 * (carrier.chaosBodyScale ?? 1) : 0.05), point.z);
@@ -996,6 +996,7 @@ export class World {
     const slot = this.tracerSlots[idx];
     slot.active = true;
     slot.age = 0;
+    slot.reveal = null;
     slot.duration = Math.max(duration, Math.min(0.14, dist / speed));
     slot.speed = speed;
     slot.distance = dist;
@@ -1008,12 +1009,13 @@ export class World {
     slot.quat.setFromUnitVectors(_zAxis, _dir);
 
     this.tracerInstances.setColor(idx, _color.setHex(colorHex));
+    return slot;
   }
 
   updateConfettiMarkers(players, now, traceShooter = false, localId = null) {
     let index = 0;
     for (const p of players.values()) {
-      if (!p.alive || p.id === localId || !(p.oddStatus.reveal > now || (traceShooter && p.oddStatus.shotTrace > now))) continue;
+      if (!p.alive || p.id === localId || p.cloakInvisible || !(p.oddStatus.reveal > now || (traceShooter && p.oddStatus.shotTrace > now))) continue;
       this.confettiMarkers ??= [];
       if (!this.confettiMarkers[index]) {
         this.confettiMarkerGeo ??= new THREE.OctahedronGeometry(0.135, 0);
@@ -2172,9 +2174,11 @@ export class World {
       } else {
         const progress = t.age / t.duration;
         const headDist = Math.min(t.distance, Math.max(1.2, progress * t.distance * 1.35));
-        const segLen = Math.min(headDist, Math.max(0.8, t.distance * 0.28, 3.2));
-        const midDist = headDist - segLen * 0.5;
-        const thickness = 1 - progress * 0.55;
+        // Pedaço de curva: fica parado no lugar e aparece na sua vez.
+        const piece = t.reveal !== null;
+        const segLen = piece ? t.distance : Math.min(headDist, Math.max(0.8, t.distance * 0.28, 3.2));
+        const midDist = piece ? segLen * 0.5 : headDist - segLen * 0.5;
+        const thickness = piece && progress < t.reveal * 0.5 ? 0 : 1 - progress * 0.55;
 
         _pos.set(t.fx + t.dx * midDist, t.fy + t.dy * midDist, t.fz + t.dz * midDist);
         _scale.set(thickness, thickness, segLen);

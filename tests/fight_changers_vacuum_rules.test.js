@@ -37,10 +37,10 @@ const refusals = [
 ];
 
 for (const [role, id] of ROLES) {
-  test(`T-65 comp. 7: o ${role} puxa o rival do cone devagar, até 7 m/s, sem dano`, async (t) => {
+  test(`T-65 comp. 7: o ${role} puxa o rival do cone devagar, até 10,5 m/s, sem dano`, async (t) => {
     const game = await facing(t, id);
     const top = game.pulled();
-    assert.ok(top.vz > 1 && top.h <= 7.5, `puxão ${top.vz}, ${top.h}`);
+    assert.ok(top.vz > 1 && top.h <= 11, `puxão ${top.vz}, ${top.h}`);
     assert.equal(game.health(), 100);
   });
 

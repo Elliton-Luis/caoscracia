@@ -7,7 +7,12 @@ const BODY_LINE_BOTTOM = 0.3;
 const BODY_LINE_TOP = 1.5;
 const BODY_CENTER_HEIGHT = (BODY_LINE_BOTTOM + BODY_LINE_TOP) / 2;
 
+// Empate entre dois corpos à mesma distância do caminho.
+const TIE = 1e-6;
+
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+const distanceBetween = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 
 // Pontos mais próximos entre o segmento do tiro e a linha vertical do corpo.
 function findClosestPoints(origin, shot, player) {
@@ -34,33 +39,52 @@ function findClosestPoints(origin, shot, player) {
   return { along, bodyPoint, distanceToBody: gap - PLAYER.RADIUS * scale };
 }
 
-export function applyNearMiss(pellet, { origin, shooter, players, colliders, nearMissRadius }) {
-  if (!nearMissRadius || pellet.hitPlayerId || pellet.hitRocketId || pellet.hitGrenadeId || pellet.bouncePoints?.length) return pellet;
-  const end = pellet.hitPoint;
-  const shot = { x: end.x - origin.x, y: end.y - origin.y, z: end.z - origin.z };
-  if (!(shot.x || shot.y || shot.z)) return pellet;
+// A Besta acerta o primeiro rival do caminho. A flecha guiada escolhe o corpo mais perto do caminho.
+function isBetter(candidate, best, guided, end) {
+  if (!best) return true;
+  if (!guided) return candidate.along < best.along;
+  const gap = candidate.distanceToBody - best.distanceToBody;
+  if (Math.abs(gap) > TIE) return gap < 0;
+  return distanceBetween(end, candidate.bodyPoint) < distanceBetween(end, best.bodyPoint);
+}
 
-  let nearest = null;
+// A guia não entrega quem está invisível.
+const isUnseen = (player) => Boolean(player.cloakInvisible || player.chaosInvisible);
+
+function findTarget(end, { origin, shooter, players, colliders, nearMissRadius, maxRange = Infinity, guided }) {
+  const shot = { x: end.x - origin.x, y: end.y - origin.y, z: end.z - origin.z };
+  if (!(shot.x || shot.y || shot.z)) return null;
+
+  let best = null;
   for (const player of players.values()) {
-    if (player.id === shooter.id || !player.alive || areAllies(shooter, player)) continue;
+    if (player.id === shooter.id || !player.alive || areAllies(shooter, player) || (guided && isUnseen(player))) continue;
     const closest = findClosestPoints(origin, shot, player);
     // along 0 é o rival atrás da origem.
     if (closest.along <= 0 || closest.distanceToBody > nearMissRadius) continue;
-    if (nearest && closest.along >= nearest.along) continue;
+    // O raspão não estica o alcance da carga.
+    if (distanceBetween(origin, closest.bodyPoint) > maxRange || !isBetter(closest, best, guided, end)) continue;
     if (!hasLineOfSight(origin.x, origin.y, origin.z, player.x, player.y + BODY_CENTER_HEIGHT * bodyScaleOf(player), player.z, colliders)) continue;
-    nearest = { ...closest, playerId: player.id };
+    best = { ...closest, playerId: player.id };
   }
-  if (!nearest) return pellet;
+  return best;
+}
 
-  const { bodyPoint } = nearest;
+export function applyNearMiss(pellet, options) {
+  if (!options.nearMissRadius || pellet.hitPlayerId || pellet.hitRocketId || pellet.hitGrenadeId || pellet.bouncePoints?.length) return pellet;
+  const target = findTarget(pellet.hitPoint, options);
+  if (!target) return pellet;
+
+  const { bodyPoint } = target;
   return {
     ...pellet,
-    hitPlayerId: nearest.playerId,
+    // Onde a flecha ia parar: as outras telas precisam dele para desenhar a curva.
+    ...(options.guided ? { aimPoint: pellet.hitPoint } : {}),
+    hitPlayerId: target.playerId,
     hitRocketId: null,
     isHead: false,
     hitZone: 'body',
     hitNormal: null,
     hitPoint: bodyPoint,
-    distance: Math.hypot(bodyPoint.x - origin.x, bodyPoint.y - origin.y, bodyPoint.z - origin.z),
+    distance: distanceBetween(options.origin, bodyPoint),
   };
 }

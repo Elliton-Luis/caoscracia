@@ -1,4 +1,5 @@
 // Pistola Sapo: o host transforma o rival; o tamanho e a volta ficam com as regras de tamanho (shrink.js).
+import { isCloakedFromView } from './cloak.js';
 import { canAffect } from './fight_admit.js';
 import { applyFrog, isFrog } from './shrink.js';
 
@@ -34,8 +35,10 @@ export function showFrog(game, { targetId, durationMs }) {
     game._pendingBurst = null;
     game._setScoped(false);
   }
-  game.world.addSmokePuff?.({ x: player.x, y: player.y + 0.6, z: player.z },
-    { color: 0x4ade80, startScale: 0.6, endScale: 1.8, duration: 0.5, maxOpacity: 0.8, vy: 0.8 });
+  if (!isCloakedFromView(game, player)) {
+    game.world.addSmokePuff?.({ x: player.x, y: player.y + 0.6, z: player.z },
+      { color: 0x4ade80, startScale: 0.6, endScale: 1.8, duration: 0.5, maxOpacity: 0.8, vy: 0.8 });
+  }
   croak(game, player);
 }
 

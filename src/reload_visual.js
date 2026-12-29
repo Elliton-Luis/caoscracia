@@ -31,6 +31,7 @@ export const RELOAD_PROFILES = {
   grapple_gun: ['bolt', 0xd6c08a], gauss: ['battery', 0x22d3ee],
   shrink_pistol: ['battery', 0xa3e635],
   frog_pistol: ['bottle', 0x4ade80], bungee_gun: ['cylinder', 0xfacc15], boxing_glove: ['cylinder', 0xdc2626],
+  boomerang_gun: ['magazine', 0xf59e0b],
 };
 
 const clamp = (v) => Math.max(0, Math.min(1, v));

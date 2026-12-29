@@ -12,8 +12,8 @@ import { admitSpit, spitLast, storeThing, TANK_LIMIT, tankOf } from './vacuum_ta
 const SUCK_RANGE = 10;
 const SUCK_COS = Math.cos((25 * Math.PI) / 180);
 const CAPTURE_DISTANCE = 1;
-const OBJECT_SPEED = 14;
-const RIVAL_SPEED = 7;
+const OBJECT_SPEED = 21;
+const RIVAL_SPEED = 10.5;
 // Entre dois pulsos de sucção o efeito continua; sem pulso novo, acaba.
 const PULSE_MS = 100;
 const HOLD_MS = 180;

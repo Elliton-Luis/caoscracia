@@ -32,7 +32,7 @@ export class PartyView {
   update(state, elapsedMs) {
     this._showText(bannerText(state, elapsedMs, this.game.localPlayer?.id));
     const holder = state.potato && this.game.players?.get(state.potato.holderId);
-    if (holder?.alive) this.marker.show(this.game.scene, holder, Math.ceil(Math.max(0, state.potato.remainingMs - elapsedMs) / 1000));
+    if (holder?.alive && !holder.cloakInvisible) this.marker.show(this.game.scene, holder, Math.ceil(Math.max(0, state.potato.remainingMs - elapsedMs) / 1000));
     else this.marker.hide();
     this._stepMeteors();
   }
