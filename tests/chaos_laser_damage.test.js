@@ -1,7 +1,7 @@
 // Task 58, comportamentos 6 e 7, a cadência e a munição. Um pulso só decide cada limite de distância.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { backWall, hold, laser, PULSE, pulse, putItem, RADIUS, ROLES, seconds } from './chaos_laser_range.js';
+import { backWall, hold, laser, PULSE, pulse, putItem, RADIUS, ROLES, seconds, player } from './chaos_laser_range.js';
 
 // Rival em [0, -6]. "near" é a folga entre o corpo e a superfície.
 const SURFACES = [
@@ -50,7 +50,7 @@ for (const [role, id] of ROLES) {
     });
   }
 
-  test(`T-58 tabela: o ${role} causa 9 na cabeça, sem bônus`, async (t) => {
+  test(`T-58 tabela: o ${role} causa o dano de prensado na cabeça, sem bônus`, async (t) => {
     const game = await laser(t, id);
     backWall(game);
     game.aim(0, 1.7, -6);
@@ -67,6 +67,24 @@ for (const [role, id] of ROLES) {
     pulse(game);
     assert.equal(game.health(), 100 - PULSE);
   });
+
+  for (const [distance, reached] of [[240, true], [260, false]]) {
+    test(`T-62 tabela: o raio do ${role} ${reached ? 'chega' : 'não chega'} a ${distance} m`, async (t) => {
+      const game = await laser(t, id);
+      for (const peer of game.peers) {
+        // O muro externo tem bloco e malha: a malha também pararia o raio.
+        peer.game.world.colliders.splice(0, 4);
+        peer.game.world.solidMeshes.splice(0, 4);
+        peer.game.mapData.size = 700;
+      }
+      game.put(id, 0, 0);
+      game.put(game.targetId, 0, -distance);
+      backWall(game, -distance);
+      game.aim(0, 1, -distance);
+      pulse(game);
+      assert.equal(game.health(), reached ? 100 - PULSE : 100);
+    });
+  }
 
   test(`T-58 tabela: 10 pulsos por segundo do ${role}`, async (t) => {
     const game = await laser(t, id);
@@ -94,6 +112,8 @@ for (const [role, id] of ROLES) {
     backWall(game);
     // Vida 1: a regeneração entre quadros não passa de um pulso.
     game.heal(1);
+    // Sem isto, a regeneração do host (3) passa na frente do pulso (2) do convidado.
+    player(game.peers[0], game.targetId).healthRegenTimer = 5;
     pulse(game);
     for (const peer of game.peers) {
       const feed = peer.ui.filter(([name]) => name === 'addKillFeed').at(-1);

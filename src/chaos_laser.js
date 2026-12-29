@@ -14,7 +14,7 @@ const MAX_PULSES_PER_WINDOW = 10;
 // Queda no vazio dentro deste prazo conta para quem empurrou.
 const FALL_CREDIT_MS = 5000;
 const RANGE_SLACK = 4;
-const PUSH_SPEED = 55;
+const PUSH_SPEED = 75;
 // Tira do chão com folga; com a mira na horizontal o voo fica perto de 2 m de altura.
 const MIN_LIFT = 8;
 // Mira mais inclinada para baixo que isto prensa o rival em vez de levantar.
@@ -34,16 +34,16 @@ export function admitLaserPulse(game, shooterId) {
 }
 
 // `pinned` vem do host: a máquina da vítima não decide de novo.
-export function applyBeamPush(body, direction, pinned = false) {
+export function applyBeamPush(body, direction, pinned = false, speed = PUSH_SPEED) {
   if (![direction?.x, direction?.y, direction?.z].every(Number.isFinite)) return;
   const along = body.vx * direction.x + body.vy * direction.y + body.vz * direction.z;
-  const gain = Math.max(0, PUSH_SPEED - along);
+  const gain = Math.max(0, speed - along);
   const rise = body.vy;
   body.vx += direction.x * gain;
   body.vy += direction.y * gain;
   body.vz += direction.z * gain;
   // Com a parede a barrar a horizontal, o vertical não acumula além do que o raio dá.
-  const rayRise = PUSH_SPEED * direction.y;
+  const rayRise = speed * direction.y;
   body.vy = Math.max(Math.min(rise, rayRise), Math.min(Math.max(rise, rayRise), body.vy));
   // O levante só vence o atrito do chão. Encostado, subiria a parede e escaparia.
   if (pinned && direction.y < CLIMB_ABOVE) body.vy = Math.min(body.vy, rise, 0);
@@ -52,12 +52,12 @@ export function applyBeamPush(body, direction, pinned = false) {
   startLaserFlight(body, direction.y >= CLIMB_ABOVE);
 }
 
-function eyeOf(player) {
+export function eyeOf(player) {
   const height = player.crouching ? PLAYER.CROUCH_EYE_HEIGHT : PLAYER.EYE_HEIGHT;
   return { x: player.x, y: player.y + height * bodyScaleOf(player), z: player.z };
 }
 
-function seesVictim(game, eye, victim) {
+export function seesVictim(game, eye, victim) {
   if (game.world.isShieldedFrom?.(eye, victim)) return false;
   const colliders = game.world.getColliders();
   const ramps = game.world.getRamps?.() ?? [];
@@ -79,23 +79,24 @@ function beamDirection(eye, hitPoint, victim) {
   return { x: x / length, y: y / length, z: z / length };
 }
 
-function canReach(game, shooter, victim, cfg) {
+function canReach(game, shooter, victim, cfg, from) {
   if (!victim.alive || victim === shooter || areAllies(shooter, victim) || victim.spawnProtectionTimer > 0) return false;
   if (game._matchEnded || game.coup.blocksActions) return false;
   const distance = Math.hypot(victim.x - shooter.x, victim.y - shooter.y, victim.z - shooter.z);
-  return distance <= cfg.maxRange + RANGE_SLACK && seesVictim(game, eyeOf(shooter), victim);
+  return distance <= cfg.maxRange + RANGE_SLACK && seesVictim(game, from, victim);
 }
 
 function pulseVictim(game, shooter, victim, cfg, pellet) {
-  const eye = eyeOf(shooter);
-  if (canStopShot(game, shooter.id, victim, shooter)) {
+  // Depois de quicar, o raio chega da última quicada: é dela que o Escudo e a direção contam.
+  const from = pellet.beamFrom ?? eyeOf(shooter);
+  if (canStopShot(game, shooter.id, victim, pellet.beamFrom ?? shooter)) {
     damageShield(game, victim, cfg.damage);
     return;
   }
   const pinned = isPinned(game, victim);
   trackLaserFlight(game, shooter.id, victim, !pinned);
   game._emitOddWeaponEffect({ kind: 'beam_push', targetId: victim.id, weaponId: cfg.id,
-    direction: beamDirection(eye, pellet.hitPoint, victim), pinned });
+    direction: beamDirection(from, pellet.hitPoint, victim), pinned });
   (game._beamShoves ??= new Map()).set(victim.id, { attackerId: shooter.id, weaponId: cfg.id, at: game._gameTimeMs });
   if (pinned) game._hostProcessHit(shooter.id, victim.id, cfg.pinnedDamage, false, false, cfg.id);
 }
@@ -139,6 +140,6 @@ export function resolveLaserPulse(game, shooterId, cfg, pellets) {
   if (!shooter || !targetId) return [];
   const victim = game.players.get(targetId);
   if (!victim) return game.world.company?.getTarget(targetId) ? [pellet] : [];
-  if (canReach(game, shooter, victim, cfg)) pulseVictim(game, shooter, victim, cfg, pellet);
+  if (canReach(game, shooter, victim, cfg, pellet.beamFrom ?? eyeOf(shooter))) pulseVictim(game, shooter, victim, cfg, pellet);
   return [];
 }

@@ -5,11 +5,11 @@ import { areAllies } from './teams.js';
 
 const SLAM_WINDOW_MS = 1500;
 const MIN_FLIGHT = 3;
-const FULL_FLIGHT = 20;
-const MIN_DAMAGE = 40;
-const MAX_DAMAGE = 80;
+// Igual para qualquer voo: o jogador perde 10, depois da escala de dano.
+const SLAM_DAMAGE = 13;
 // Entre dois passos do host, um salto maior que isto é teleporte.
-const TELEPORT_DISTANCE = 20;
+// 28 m são 0,37 s de voo a 75 m/s: uma rajada de pacotes atrasados não apaga a batida.
+const TELEPORT_DISTANCE = 28;
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const positionOf = ({ x, y, z }) => ({ x, y, z });
@@ -32,11 +32,9 @@ export function trackLaserFlight(game, attackerId, victim, isFree) {
 function slam(game, victim, flight) {
   const attacker = game.players.get(flight.attackerId);
   if (!attacker || areAllies(attacker, victim) || victim.spawnProtectionTimer > 0) return;
-  const share = Math.min(1, (distance(victim, flight.origin) - MIN_FLIGHT) / (FULL_FLIGHT - MIN_FLIGHT));
   // O efeito sai antes do dano: depois da morte ele não aparece.
   game._emitOddWeaponEffect({ kind: 'beam_slam', targetId: victim.id, weaponId: 'chaos_laser' });
-  game._hostProcessHit(attacker.id, victim.id, Math.round(MIN_DAMAGE + (MAX_DAMAGE - MIN_DAMAGE) * share),
-    false, false, 'chaos_laser');
+  game._hostProcessHit(attacker.id, victim.id, SLAM_DAMAGE, false, false, 'chaos_laser');
 }
 
 // O voo acaba no primeiro toque. A distância vale nesse instante: subir colado na parede não conta.

@@ -1381,10 +1381,9 @@ export class UI {
       this.el.ammoReserve.classList.toggle('hidden', isMelee);
     }
     if (this.el.skillWrap) {
-      this.el.skillWrap.classList.toggle('hidden', !isMelee);
-      if (isMelee && weaponConfig.skill) {
-        this.el.skillName.textContent = `[DIR] ${weaponConfig.skill.name}`;
-      }
+      this.el.skillWrap.classList.toggle('hidden', !isMelee && !weaponConfig.laser);
+      const skillName = weaponConfig.laser ? 'Rajada' : isMelee && weaponConfig.skill?.name;
+      if (skillName) this.el.skillName.textContent = `[DIR] ${skillName}`;
     }
     this._lastAmmo = null;
     this._setWeaponSpriteState(weaponConfig.id, false);
@@ -1424,6 +1423,10 @@ export class UI {
         this.el.reloadWrap.classList.add('hidden');
       }
     }
+    this.updateSkillHud(skillRemaining, skillCooldown);
+  }
+
+  updateSkillHud(skillRemaining, skillCooldown) {
     if (!this.el.skillState || !this.el.skillBar) return;
     const ready = skillRemaining <= 0.01;
     this.el.skillState.textContent = ready ? 'PRONTA' : `${skillRemaining.toFixed(1)}s`;

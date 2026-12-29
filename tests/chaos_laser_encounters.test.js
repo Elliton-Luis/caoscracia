@@ -57,7 +57,7 @@ for (const [role, id] of ROLES) {
       if (yaw === 0) return assertHit(game);
       assert.equal(game.health(), 100);
       assertStill(game);
-      assert.equal(player(game.peers[0], game.targetId).oddStatus.shield.health, 200 - 12);
+      assert.equal(player(game.peers[0], game.targetId).oddStatus.shield.health, 200 - 8);
     });
   }
 
@@ -101,16 +101,16 @@ for (const [role, id] of ROLES) {
     });
   }
 
-  test(`T-58 comp. 8: o raio do ${role} fere o objeto colocado como um tiro de 12`, async (t) => {
+  test(`T-58 comp. 8: o raio do ${role} fere o objeto colocado como um tiro de 8`, async (t) => {
     const game = await laser(t, id);
     game.put(game.targetId, 20, 0);
     const wall = putItem(game, 'instant_wall', 0, -4);
     game.aim(0, 1.3, -4);
     pulse(game);
-    assert.equal(wall().health, 300 - 12);
+    assert.equal(wall().health, 300 - 8);
   });
 
-  test(`T-58 comp. 8: o raio do ${role} empurra a granada como um tiro de 12`, async (t) => {
+  test(`T-58 comp. 8: o raio do ${role} joga a granada a 35 m/s na linha do tiro`, async (t) => {
     const game = await laser(t, id);
     game.put(game.targetId, 20, 0);
     const spot = { x: 0.013, y: 1.2, z: -4 };
@@ -126,11 +126,11 @@ for (const [role, id] of ROLES) {
     game.frames(1, { [id]: { fire: true } });
     game.frames(1);
     const { vz } = game.peers[0].game.world.grenades.get('u');
-    // 12 de dano x 0,35 de empurrão por ponto = 4,2 m/s.
-    assert.ok(vz < -3.5 && vz > -4.6, `vz ${vz}`);
+    // Task 63: o raio desvia a granada em vez de dar o empurrão de um tiro.
+    assert.ok(vz < -34, `vz ${vz}`);
   });
 
-  test(`T-58 comp. 8: o raio do ${role} dá 12 por pulso no chefe`, async (t) => {
+  test(`T-58 comp. 8: o raio do ${role} dá 8 por pulso no chefe`, async (t) => {
     const game = await laser(t, id);
     const mesh = monster(game, CRYSTAL_BOSS_ID);
     const hits = [];
@@ -142,7 +142,7 @@ for (const [role, id] of ROLES) {
     }
     game.aim(0, 1.2, -6);
     pulse(game);
-    assert.deepEqual(hits, [[CRYSTAL_BOSS_ID, 12]]);
+    assert.deepEqual(hits, [[CRYSTAL_BOSS_ID, 8]]);
   });
 
   test(`T-58 comp. 8: o raio do ${role} não empurra o Caçador`, async (t) => {

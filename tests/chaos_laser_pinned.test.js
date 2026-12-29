@@ -82,10 +82,10 @@ for (const [name, point] of [['2,9 m à direita', { x: 2.9, y: 1, z: -6 }], ['2,
   test(`T-58 Nunca: um hitPoint forjado ${name} do corpo não muda a direção do empurrão`, async (t) => {
     const rival = await forged(t, point);
     // Folga do tamanho do corpo: a 6 m, até uns 0,6 m para o lado.
-    assert.ok(rival.vz < -50, `empurrado para vz ${rival.vz}`);
+    assert.ok(rival.vz < -68, `empurrado para vz ${rival.vz}`);
     assert.ok(Math.abs(rival.vx) < -rival.vz * 0.15, `desviado: vx ${rival.vx}`);
     // O levante do chão é de poucos m/s; um ponto 3 m acima daria uns 20.
-    assert.ok(rival.vy < 12, `jogado para cima: vy ${rival.vy}`);
+    assert.ok(rival.vy < 16, `jogado para cima: vy ${rival.vy}`);
   });
 }
 

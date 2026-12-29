@@ -40,7 +40,9 @@ for (const [role, id] of ROLES) {
     ['a 2 m da borda, sem voar 3 m até ela,', EDGE + 2, 100]]) {
     test(`T-58 comp. 11: o rival ${name} leva o raio do ${role} e fica com ${health}`, async (t) => {
       const game = await atEdge(t, id, z);
-      pulse(game);
+      // Dois quadros: a 75 m/s o rival ainda não voou os 3 m da batida.
+      game.frames(1, { [id]: { fire: true } });
+      game.frames(1);
       assert.equal(game.health(), health);
     });
   }

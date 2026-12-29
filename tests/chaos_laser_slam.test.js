@@ -4,7 +4,7 @@ import test from 'node:test';
 import { MSG } from '../src/network/protocol.js';
 import { damagesOf, sentOf } from './fake_party_game.js';
 import { face, hold as equip } from './pack_weapons_6_range.js';
-import { laser, player, putItem, RADIUS, ROLES, seconds, setAll } from './chaos_laser_range.js';
+import { laser, player, putItem, RADIUS, ROLES, seconds, setAll, SLAM } from './chaos_laser_range.js';
 
 // Parede a "flight" metros de voo.
 const wallAt = (flight) => (game) => game.wall({ x: [-10, 10], z: [-7 - RADIUS - flight, -6 - RADIUS - flight] });
@@ -36,7 +36,7 @@ for (const [role, id] of ROLES) {
   for (const [name, build] of SURFACES) {
     test(`T-59 comp. 4: a batida em ${name} depois do raio do ${role} fere, uma vez só`, async (t) => {
       const game = await thrown(t, id, build);
-      assert.ok(game.lost >= 30 && game.lost <= 60, `perdeu ${game.lost}`);
+      assert.equal(game.lost, SLAM);
       assert.equal(slams(game).length, 1);
     });
   }
@@ -49,13 +49,13 @@ for (const [role, id] of ROLES) {
     game.aim(0, 4.5, -6);
     game.frames(1, { [id]: { fire: true } });
     game.frames(seconds(2));
-    assert.ok(200 - game.health() >= 30, `perdeu ${200 - game.health()}`);
+    assert.equal(200 - game.health(), SLAM);
   });
 
-  for (const [flight, low, high] of [[2.5, 0, 0], [3.6, 30, 34], [11.5, 35, 55], [22, 60, 60]]) {
-    test(`T-59 comp. 4: batida do ${role} depois de ${flight} m tira de ${low} a ${high}`, async (t) => {
+  for (const [flight, expected] of [[2.5, 0], [3.6, SLAM], [11.5, SLAM], [22, SLAM]]) {
+    test(`T-59 comp. 4: batida do ${role} depois de ${flight} m tira ${expected}`, async (t) => {
       const game = await thrown(t, id, wallAt(flight));
-      assert.ok(game.lost >= low && game.lost <= high, `perdeu ${game.lost}`);
+      assert.equal(game.lost, expected);
     });
   }
 
@@ -86,7 +86,7 @@ for (const [role, id] of ROLES) {
   });
 
   test(`T-59 comp. 6: a eliminação por batida conta para o ${role}, com o nome da arma`, async (t) => {
-    const game = await thrown(t, id, wallAt(10), { health: 20 });
+    const game = await thrown(t, id, wallAt(10), { health: 5 });
     const [death] = sentOf(game.host, MSG.DEATH).filter((msg) => msg.victimId === game.targetId);
     assert.deepEqual([death?.attackerId, death?.weaponName], [id, 'Raio do Caos']);
   });

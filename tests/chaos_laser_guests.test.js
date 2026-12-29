@@ -43,7 +43,7 @@ test('T-58 comp. 9: o raio de um convidado empurra e fere outro convidado', asyn
     const rival = player(second, 'd');
     game.aim(rival.x, rival.y + 1, rival.z);
   }
-  assert.ok(fastest >= 54, `velocidade ${fastest}`);
+  assert.ok(fastest >= 74, `velocidade ${fastest}`);
   // Encostado numa parede, o dano também chega.
   // O voo e a janela da batida da primeira parte acabam antes.
   for (let i = 0; i < seconds(2); i++) step(false);

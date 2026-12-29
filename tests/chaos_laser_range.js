@@ -3,6 +3,7 @@
 // pedido ao audio do jogo. O estande não tem o laço de desenho: laser() chama game.laserBeams.update
 // depois de cada quadro, como o laço faz.
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { mountMenu } from './fake_menu_dom.js';
 import { player } from './fake_party_game.js';
 import { arena, FRAME } from './pack_weapons_5_range.js';
@@ -11,7 +12,8 @@ export { arena, FRAME, gap, ROLES, seconds } from './pack_weapons_5_range.js';
 export { player };
 
 export const ID = 'chaos_laser';
-export const PULSE = 18; // prensado: 24 de dano com a escala de 75% da task 57
+export const PULSE = 2; // o que o jogador prensado perde por pulso (task 63)
+export const SLAM = 10; // o que ele perde na batida (task 63)
 export const RADIUS = 0.3;
 
 export function typeCode(t, text, options) {
@@ -28,9 +30,24 @@ export async function laser(t, shooterId = 'a', options = {}) {
   return game;
 }
 
+// O WebAudio do estande só tem setTargetAtTime; o som da rajada também usa rampas.
+function withRamps(ctx) {
+  for (const create of ['createGain', 'createOscillator']) {
+    const make = ctx[create];
+    ctx[create] = () => {
+      const node = make();
+      const param = node.gain ?? node.frequency;
+      param.setValueAtTime ??= () => {};
+      param.exponentialRampToValueAtTime ??= () => {};
+      return node;
+    };
+  }
+}
+
 // Desenho do feixe, o estado "atirando" que a interpolação entrega e a mira que os outros veem.
 function withDrawing(game) {
   for (const peer of game.peers) {
+    withRamps(peer.game.audio.ctx);
     const update = peer.game._fixedUpdate.bind(peer.game);
     peer.game._fixedUpdate = (dt) => { update(dt); peer.game.laserBeams?.update(dt); };
     const receive = peer.game._onStateMessage.bind(peer.game);
@@ -90,4 +107,28 @@ export function putItem(game, itemType, x, z, { y = 0, ownerId = 'c' } = {}) {
   game.peers[0].game.placed.create({ id, itemType, ownerId, point: { x, y, z }, yaw: 0, thrownAt: 0 });
   game.frames(1);
   return () => game.peers[0].game.placed.items.get(id);
+}
+
+// Bloco sólido numa só tela: as duas máquinas passam a discordar do cenário.
+export function peerWall(peer, { x, y = [0, 7], z }) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(x[1] - x[0], y[1] - y[0], z[1] - z[0]), new THREE.MeshBasicMaterial());
+  mesh.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2);
+  mesh.updateMatrixWorld(true);
+  peer.game.world.solidMeshes.push(mesh);
+  peer.game.world.colliders.push({ minX: x[0], maxX: x[1], minY: y[0], maxY: y[1], minZ: z[0], maxZ: z[1] });
+}
+
+// Granada parada no ar, nas duas telas, já armada.
+export function grenade(game, spot, { owner = 'c', fuse = 30, id = 'u', wait = 20 } = {}) {
+  for (const peer of game.peers) {
+    peer.game.world.spawnGrenade({ id, shooterId: owner, grenadeType: 'frag', origin: { ...spot },
+      velocity: { x: 0, y: 0, z: 0 }, fuse });
+  }
+  const still = () => game.peers.forEach((peer) => {
+    const item = peer.game.world.grenades.get(id);
+    if (item) Object.assign(item, { ...spot, vx: 0, vy: 0, vz: 0 });
+  });
+  game.frames(wait, {}, still);
+  still();
+  return { still, get: (peer = game.peers[0]) => peer.game.world.grenades.get(id) };
 }

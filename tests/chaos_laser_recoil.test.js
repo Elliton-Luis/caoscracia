@@ -27,12 +27,12 @@ test('T-60 comp. 8: o resumo diz que atirar no chão faz subir e não é maior q
 });
 
 for (const [role, id] of ROLES) {
-  test(`T-60 comp. 2: um toque para baixo sobe o ${role} de 6 a 10 m, sem dano`, async (t) => {
+  test(`T-60 comp. 2: um toque para baixo sobe o ${role} de 12 a 18 m, sem dano`, async (t) => {
     const game = await solo(t, id);
     down(game);
     tap(game);
-    const highest = fly(game, 3);
-    assert.ok(highest >= 6 && highest <= 10, `subiu ${highest} m`);
+    const highest = fly(game, 5);
+    assert.ok(highest >= 12 && highest <= 18, `subiu ${highest} m`);
     assert.ok(me(game).y < 0.05, 'controle: não voltou ao chão');
     assert.equal(game.health(id), 100);
   });
@@ -53,15 +53,15 @@ for (const [role, id] of ROLES) {
     assert.equal(game.health(id), 100);
   });
 
-  test(`T-60 comp. 1: o empurrão do ${role} é maior perto e acaba em 8 m`, async (t) => {
+  test(`T-60 comp. 1: o empurrão do ${role} é maior perto e acaba em 12 m`, async (t) => {
     const pushAt = async (distance) => {
       const game = await solo(t, id);
       atWall(game, distance);
       return me(game).vz;
     };
-    const [near, middle, far, beyond] = [await pushAt(1.5), await pushAt(4), await pushAt(7), await pushAt(8.4)];
+    const [near, middle, far, beyond] = [await pushAt(1.5), await pushAt(6), await pushAt(11), await pushAt(12.4)];
     assert.ok(near > middle && middle > far && far > 0.1, `${near}, ${middle}, ${far}`);
-    assert.ok(Math.abs(beyond) < 0.01, `empurrou a 8,4 m: ${beyond}`);
+    assert.ok(Math.abs(beyond) < 0.01, `empurrou a 12,4 m: ${beyond}`);
   });
 
   // [superfície, preparo (devolve o ponto mirado), altura de quem atira]
@@ -84,7 +84,7 @@ for (const [role, id] of ROLES) {
     });
   }
 
-  test(`T-60 comp. 4: segurar o gatilho no chão mantém o ${role} no ar, abaixo de 12 m`, async (t) => {
+  test(`T-60 comp. 4: segurar o gatilho no chão mantém o ${role} no ar, abaixo de 20 m`, async (t) => {
     const game = await solo(t, id);
     down(game);
     let highest = 0;
@@ -94,7 +94,7 @@ for (const [role, id] of ROLES) {
       if (i > seconds(1)) lowest = Math.min(lowest, me(game).y);
     });
     assert.ok(lowest > 0.5, `tocou o chão: ${lowest}`);
-    assert.ok(highest <= 12, `subiu ${highest} m`);
+    assert.ok(highest <= 20, `subiu ${highest} m`);
     assert.equal(game.health(id), 100);
   });
 

@@ -16,11 +16,11 @@ function burst(game) {
 }
 
 for (const [role, id] of ROLES) {
-  test(`T-58 comp. 5 e 9: o raio do ${role} leva o rival a 55 m/s em até 3 pulsos e o tira do chão`, async (t) => {
+  test(`T-58 comp. 5 e 9: o raio do ${role} leva o rival a 75 m/s em até 3 pulsos e o tira do chão`, async (t) => {
     const game = await laser(t, id);
     const own = { x: game.body(id).x, z: game.body(id).z };
     const peak = burst(game);
-    assert.ok(peak.along >= 54, `velocidade ${peak.along}`);
+    assert.ok(peak.along >= 74, `velocidade ${peak.along}`);
     assert.ok(peak.up >= 2.5 && peak.height > 0.1, `subida ${peak.up}, altura ${peak.height}`);
     assert.deepEqual({ x: game.body(id).x, z: game.body(id).z }, own, 'o atirador foi empurrado');
   });
@@ -34,8 +34,8 @@ for (const [role, id] of ROLES) {
     game.frames(seconds(0.1));
     const rival = game.body(game.targetId);
     assert.ok(rival.y > 1, 'controle: já caiu');
-    // 55 m/s na direção do raio, que sobe: a parte horizontal é menor.
-    assert.ok(rival.vz < -45 && from - rival.z > 4, `vz ${rival.vz}, andou ${from - rival.z}`);
+    // 75 m/s na direção do raio, que sobe: a parte horizontal é menor.
+    assert.ok(rival.vz < -62 && from - rival.z > 6, `vz ${rival.vz}, andou ${from - rival.z}`);
   });
 
   test(`T-58 comp. 5: mirado de baixo para cima, o raio do ${role} joga para o alto`, async (t) => {
@@ -66,15 +66,15 @@ for (const [role, id] of ROLES) {
     assert.deepEqual(trail.filter((z, i) => i > 0 && z > trail[i - 1] + 0.01), [], `voltou: ${host.id}`);
   });
 
-  for (const [name, dt, extra] of [['a 55 m/s', 1 / 64, 0], ['a 80 m/s', 1 / 64, -80], ['num passo lento', 0.1, 0]]) {
+  for (const [name, dt, extra] of [['a 75 m/s', 1 / 64, 0], ['a 100 m/s', 1 / 64, -100], ['num passo lento', 0.1, 0]]) {
     test(`T-58 Nunca: o rival do ${role} não atravessa parede fina ${name}`, async (t) => {
       const game = await laser(t, id);
       game.wall({ x: [-10, 10], z: [-9.05, -9] });
       const peer = game.peerOf(game.targetId);
-      // Um quadro só: a 55 m/s o rival chega à parede em 3.
+      // Um quadro só: a 75 m/s o rival chega à parede em 3.
       game.frames(1, { [id]: { fire: true } });
       if (extra) player(peer, game.targetId).vz = extra;
-      assert.ok(game.body(game.targetId).vz < -40, 'controle: não foi empurrado');
+      assert.ok(game.body(game.targetId).vz < -60, 'controle: não foi empurrado');
       let lowest = 0;
       for (let i = 0; i < 30; i++) {
         peer.game._fixedUpdate(dt);

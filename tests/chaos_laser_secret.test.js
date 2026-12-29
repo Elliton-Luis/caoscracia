@@ -91,14 +91,17 @@ test('T-58 comp. 2: com o código ela é a última das principais, no arsenal ta
 });
 
 test('T-58 tabela: os dados da arma', () => {
-  const expected = { id: ID, name: NAME, slot: 73, damage: 12, rpm: 600, maxRange: 200, moveSpeedMult: 0.9 };
+  const expected = { id: ID, name: NAME, slot: 73, damage: 8, rpm: 600, maxRange: 250, moveSpeedMult: 0.9 };
   assert.deepEqual(Object.fromEntries(Object.keys(expected).map((key) => [key, WEAPONS[ID]?.[key]])), expected);
   assert.equal(WEAPON_LIST.filter((w) => w.slot === 73).length, 1);
 });
 
-test('T-59 comp. 9: o resumo da arma mostra o dano preso (18) e o da batida (até 60)', () => {
-  assert.match(String(WEAPONS[ID]?.summary), /\b18\b/);
-  assert.match(String(WEAPONS[ID]?.summary), /\b60\b/);
+test('T-63 comp. 14: o resumo diz que empurra, quica, desvia e solta rajada no botão direito, e cabe no cartão', () => {
+  const summary = String(WEAPONS[ID]?.summary);
+  for (const word of [/empurr/i, /quic|ricoche/i, /desvi/i, /rajada/i, /direito/i]) assert.match(summary, word);
+  assert.doesNotMatch(summary, /\b39\b/);
+  const longest = Math.max(...WEAPON_LIST.filter((w) => w.id !== ID).map((w) => String(w.summary ?? '').length));
+  assert.ok(summary.length <= longest, `${summary.length} letras (a maior das outras tem ${longest})`);
 });
 
 test('T-58 comp. 3: Gun Game e regras de arma forçada não usam a arma', () => {

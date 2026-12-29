@@ -37,9 +37,9 @@ for (const [role, id] of ROLES) {
     game.frames(1);
     game.frames(1, { [rival]: { fire: true } });
     assert.ok(game.body(rival).vy > 8, `controle: o rival não se empurrou (${game.body(rival).vy})`);
-    assert.ok(game.body(rival).vz < -40, `perdeu o voo: vz ${game.body(rival).vz}`);
+    assert.ok(game.body(rival).vz < -60, `perdeu o voo: vz ${game.body(rival).vz}`);
     game.frames(seconds(2));
-    assert.ok(game.health() <= 170, `sem batida: ${game.health()}`);
+    assert.ok(game.health() <= 190, `sem batida: ${game.health()}`);
   });
 
   test(`T-60 comp. 5: atirar no chão antes não muda a altura a que o raio do ${role} joga o rival`, async (t) => {

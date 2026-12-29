@@ -32,6 +32,9 @@ import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { admitLaserPulse, applyBeamPush, findFallCredit, forgetAllShoves, forgetAuthor, forgetShoves, resolveLaserPulse } from './chaos_laser.js';
 import { showLaserSlam, stepLaserSlams } from './chaos_laser_slam.js';
 import { applyLaserRecoil } from './chaos_laser_recoil.js';
+import { BLAST_COOLDOWN, hostLaserBlast, showLaserBlast, tryLaserBlast } from './chaos_laser_blast.js';
+import { admitLaserPellets } from './chaos_laser_bounce.js';
+import { applyBeamDeflect, deflectPulse } from './chaos_laser_deflect.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
@@ -512,6 +515,8 @@ export class Game {
 
     this.input.onScopeToggle = () => {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
+      // Com o raio, o botão de mirar solta a rajada.
+      if (this.weapon.config.laser) return tryLaserBlast(this);
       if (this.weapon.config.isCloak) {
         const invisRem = Math.max(0, ((this.localPlayer.cloakUntil || 0) - this._gameTimeMs) / 1000);
         const cdRem = Math.max(0, (this._cloakReadyAt - this._gameTimeMs) / 1000);
@@ -3219,7 +3224,11 @@ export class Game {
     this._hostProcessHit(shooterId, shooterId, cfg.roulette.selfDamage, false, true, cfg.id, TREACHEROUS_BULLET_NAME);
   }
 
-  _applyOddWeaponEffect({ kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth, direction, pinned }) {
+  _applyOddWeaponEffect(effect) {
+    const { kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth, direction, pinned, speed } = effect;
+    if (kind === 'beam_deflect') return applyBeamDeflect(this, effect);
+    // Quem atirou já desenhou a própria rajada.
+    if (kind === 'beam_blast') return shooterId === this.localPlayer?.id ? undefined : showLaserBlast(this, shooterId, direction);
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
     if (removed) {
       for (const { id, group, point } of removed) {
@@ -3244,7 +3253,7 @@ export class Game {
     if (kind === 'beam_push') {
       this.party.shoved(p.id);
       // Só a máquina que move o corpo aplica o empurrão: a vítima não treme com o atraso.
-      if (p === this.localPlayer || p.isDummy) applyBeamPush(p, direction, pinned);
+      if (p === this.localPlayer || p.isDummy) applyBeamPush(p, direction, pinned, speed);
       return;
     }
     if (kind === 'shield') {
@@ -3352,8 +3361,10 @@ export class Game {
       ({ config: weaponCfg, pellets } = shot);
     }
     if (weaponCfg.hitEffect === 'harpoon') pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
+    // As quicadas do raio são conferidas antes de qualquer efeito.
+    if (weaponCfg.laser) pellets = admitLaserPellets(this, shooterId, weaponCfg, pellets);
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
-    for (const p of pellets) {
+    for (const p of weaponCfg.laser ? [] : pellets) {
       if (p.hitRocketId) {
         const rocket = this.world.rockets.get(p.hitRocketId);
         if (rocket) {
@@ -3362,7 +3373,9 @@ export class Game {
       }
     }
 
-    this._hostShootUtilities(shooterId, weaponCfg, pellets, origin);
+    // O raio não explode o que voa nem o que anda: desvia.
+    if (weaponCfg.laser) pellets = deflectPulse(this, shooterId, weaponCfg, pellets);
+    else this._hostShootUtilities(shooterId, weaponCfg, pellets, origin);
     shootItems(this.placed, shooterId, weaponCfg, pellets, (distance) => computeWeaponDamage(weaponCfg, false, distance));
     // Jogadores levam a regra do raio; o que sobra são os chefes, com o dano comum.
     if (weaponCfg.laser) pellets = resolveLaserPulse(this, shooterId, weaponCfg, pellets);
@@ -3545,7 +3558,8 @@ export class Game {
       else this._applyOddWeaponEffect(msg);
       return;
     }
-    // Do convidado, o host só aceita a Camuflagem, e só para quem enviou.
+    // Do convidado, o host só aceita a rajada do raio e a Camuflagem, e só para quem enviou.
+    if (msg.kind === 'beam_blast_request') return hostLaserBlast(this, peerId, msg.direction);
     if (msg.kind !== 'cloak') return;
     const player = this.players.get(peerId);
     if (!player?.alive || isStunned(player, this._gameTimeMs) || player.weaponId !== 'cloak_device' || this._gameTimeMs < (player.cloakReadyAt ?? 0)) return;
@@ -4546,6 +4560,9 @@ export class Game {
           ? 1 - this.weapon.reloadTimer / this.weapon.reloadDuration
           : 0;
         this.ui.updateWeapon(this.weapon.hudAmmo, this.weapon.reloading, reloadProgress, this.weapon.hudReserve);
+        if (this.weapon.config.laser) {
+          this.ui.updateSkillHud(this._skillCooldowns.get(this.weapon.config.id) || 0, BLAST_COOLDOWN);
+        }
       }
     } else if (!this.isHost && local.respawnTimer > 0) {
       local.respawnTimer = Math.max(0, local.respawnTimer - dt);

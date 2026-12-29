@@ -134,7 +134,7 @@ for (const [role, id] of ROLES) {
     const hud = game.peerOf(id).ui.filter(([name]) => name === 'updateMeleeHud').map(([, rem, cooldown]) => [rem, cooldown]);
     assert.ok(hud.length > 0 && hud.flat().every(Number.isFinite), JSON.stringify(hud.slice(-3)));
     const el = { ammo: {}, reloadWrap: { classList: { add() {} } }, skillState: {}, skillBar: { style: {} } };
-    UI.prototype.updateMeleeHud.call({ el }, ...hud.at(-1), null);
+    Object.assign(Object.create(UI.prototype), { el }).updateMeleeHud(...hud.at(-1), null);
     assert.deepEqual([el.skillState.textContent, el.skillBar.style.width], ['PRONTA', '100%']);
   });
 }

@@ -58,3 +58,25 @@ export class LaserHum {
     this.voices.delete(id);
   }
 }
+
+const BLAST_SECONDS = 0.28;
+
+// Som da rajada: um varrido grave e curto.
+export function playBlast(audio, player) {
+  if (!audio.sfxEnabled || audio.masterVolume === 0) return;
+  const ctx = audio._ensureContext();
+  if (!ctx) return;
+  const near = player.isLocal ? 1 : audio.computeDistanceGain(player, NEAR_DISTANCE, FAR_DISTANCE);
+  const now = ctx.currentTime;
+  const gain = ctx.createGain();
+  gain.gain.value = 0.3 * audio.masterVolume * near;
+  gain.gain.setTargetAtTime(0, now, BLAST_SECONDS / 3);
+  gain.connect(ctx.destination);
+  const osc = ctx.createOscillator();
+  osc.type = 'square';
+  osc.frequency.value = 520;
+  osc.frequency.setTargetAtTime?.(60, now, BLAST_SECONDS / 3);
+  osc.connect(gain);
+  osc.start(now);
+  osc.stop(now + BLAST_SECONDS);
+}
