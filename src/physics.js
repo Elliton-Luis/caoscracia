@@ -3,6 +3,7 @@
 import { hasGrip } from './ice_grip.js';
 import { isInWater, WATER } from './water.js';
 import { stepPushedBody } from './laser_flight.js';
+import { settleSelfFlight, steerSelfFlight } from './chaos_laser_recoil.js';
 import { doesSegmentCrossRamp, getRampCeilingOver, isBelowRampSlab, retreatFromRampCeiling } from './ramp_solid.js';
 
 export function isOverHole(holes, x, z) {
@@ -151,8 +152,13 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
   const accel = state.grounded ? cfg.GROUND_ACCEL * friction : cfg.AIR_ACCEL;
   // No voo do raio, o freio do ar e as teclas não mudam a velocidade horizontal.
   const blend = state.beamFlight ? 0 : Math.min(1, accel * dt);
-  state.vx += (targetVx - state.vx) * blend;
-  state.vz += (targetVz - state.vz) * blend;
+  // Voo do próprio raio: as teclas valem, mas o ar não freia quem não aperta nada.
+  if (state.selfPush && !state.beamFlight && !state.grounded) {
+    steerSelfFlight(state, wishX, wishZ, maxSpeed, blend);
+  } else {
+    state.vx += (targetVx - state.vx) * blend;
+    state.vz += (targetVz - state.vz) * blend;
+  }
 
   const jumpHeld = Boolean(input.manualJump ?? input.jump);
   const jumpPressed = jumpHeld && !state._chaosJumpHeld;
@@ -288,7 +294,9 @@ function integrateBody(state, input, colliders, dt, cfg, ramps, surfaceOpts) {
     }
   }
   // Subindo, só um teto zera a velocidade sem pôr o corpo no chão.
-  return hitWall || (isRising && state.vy === 0 && !state.grounded);
+  const hasHit = hitWall || (isRising && state.vy === 0 && !state.grounded);
+  settleSelfFlight(state);
+  return hasHit;
 }
 
 const MAX_STEP_HEIGHT = 0.42;

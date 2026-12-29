@@ -9,12 +9,17 @@ const TELEPORT_DISTANCE = 2;
 // `canClimb`: a mira está para cima, e a batida não tira a subida.
 export function startLaserFlight(body, canClimb) {
   body.beamPushed = true;
+  // O empurrão do rival vale inteiro até o chão, também depois de o voo acabar: sem o teto do voo próprio.
+  body.rivalFlight = true;
+  body.selfPush = null;
   body.beamFlight = { left: FLIGHT_SECONDS, canClimb, x: body.x, y: body.y, z: body.z };
 }
 
 export function endLaserFlight(body) {
   body.beamPushed = false;
   body.beamFlight = null;
+  body.selfPush = null;
+  body.rivalFlight = false;
 }
 
 // A borda da arena segura o empurrado em qualquer altura, também acima da parede.

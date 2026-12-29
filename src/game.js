@@ -31,6 +31,7 @@ import { HUNTER_HEIGHT, HUNTER_RADIUS } from './hunter_navigation.js';
 import { lethalDamage, Roulette, TREACHEROUS_BULLET_NAME } from './roulette.js';
 import { admitLaserPulse, applyBeamPush, findFallCredit, forgetAllShoves, forgetAuthor, forgetShoves, resolveLaserPulse } from './chaos_laser.js';
 import { showLaserSlam, stepLaserSlams } from './chaos_laser_slam.js';
+import { applyLaserRecoil } from './chaos_laser_recoil.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
@@ -6055,6 +6056,7 @@ export class Game {
       colliders: this.world.getColliders(), nearMissRadius: cfg.nearMissRadius,
     })).map((pellet) => pierceThinWall(this, { config: cfg, origin, pellet, targetMeshes }));
     const stopped = this.world.clipShot?.(origin, pellets) ?? pellets;
+    if (cfg.laser) applyLaserRecoil(this, local, origin, stopped[0], _shotDir);
 
     this._drawShotImpacts(_tracerStart, stopped, cfg);
     this.ropes.showShot(local.id, cfg, stopped);
@@ -6113,7 +6115,7 @@ export class Game {
 
   // O recuo do convidado é calculado na máquina dele: o host só renova a tolerância.
   _forgiveRecoil(shooterId, cfg) {
-    if (this._recoilImpulse(cfg) > 0) this.party.shoved(shooterId);
+    if (this._recoilImpulse(cfg) > 0 || cfg.laser) this.party.shoved(shooterId);
   }
 
   _markChaosShooter(shooter) {

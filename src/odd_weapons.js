@@ -88,7 +88,7 @@ export const ODD_WEAPONS = [
     { name: 'Acorde Dissonante', type: 'sonic', radius: 6.5, cooldown: 7, color: 0xe879f9 }),
   // Arma secreta: precisa ser a última, para fechar a lista das principais.
   { id: 'chaos_laser', slot: 73, name: 'Raio do Caos', shortName: 'RAIO', category: 'primary', secret: true, laser: true,
-    summary: 'Arremessa longe · Batida na parede 30 a 60 · Prensado 18 por pulso · ∞',
+    summary: 'Atire no chão e suba · Batida na parede 30 a 60 · Prensado 18 por pulso · ∞',
     rpm: 600, damage: 12, pinnedDamage: 24, pellets: 1, headshotMultiplier: 1, magSize: 1, reloadTime: 0, infiniteAmmo: true,
     maxRange: 200, noDistanceFalloff: true, automatic: true, spread: 0, adsSpread: 0, adsFov: 60, moveSpeedMult: 0.9,
     tracerColor: 0xff3df2, recoilKick: 0, cameraKick: 0, noBulletHole: true, soundProfile: 'laser' },
