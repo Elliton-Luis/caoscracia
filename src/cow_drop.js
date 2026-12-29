@@ -43,13 +43,13 @@ function findSurface(world, mapData, x, z, yaw) {
   return Number.isFinite(top) ? top : null;
 }
 
-function protectedPoints(game) {
+export function protectedPoints(game) {
   const flag = game.flagRound;
   return [...(game.mapData.spawns ?? []), flag?.home, flag?.position, ...(game.coup.places?.sites ?? []),
     game.coup.round?.dropped, game.coup.round?.armedAt].filter(Boolean);
 }
 
-const coversPoint = (box, points) => points.some((point) => {
+export const coversPoint = (box, points) => points.some((point) => {
   const y = point.y ?? 0;
   return Math.abs(box.minY - y) < CLEAR_HEIGHT && distanceToBox({ x: point.x, y: box.minY, z: point.z }, box) < CLEAR_REACH;
 });

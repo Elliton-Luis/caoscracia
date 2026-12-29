@@ -45,7 +45,7 @@ export function ejectFromWalls(body, walls, colliders, arenaHalf, radius = PLAYE
   return trapping;
 }
 
-function isFreeSpot(spot, colliders, arenaHalf, radius, height) {
+export function isFreeSpot(spot, colliders, arenaHalf, radius, height) {
   if (Math.abs(spot.x) > arenaHalf - radius + CONTACT_SLACK || Math.abs(spot.z) > arenaHalf - radius + CONTACT_SLACK) return false;
   if (colliders.some((box) => box.maxY - spot.y > STEP_HEIGHT && bodyTouchesBox(spot, box, radius - CONTACT_SLACK, height))) return false;
   return !(colliders.ramps ?? []).some((ramp) => isInsideRamp(spot, ramp, radius, height));

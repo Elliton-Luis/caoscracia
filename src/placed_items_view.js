@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cowParts } from './cow_model.js';
 import { attachLiveView, detachLiveView, isLiveItem } from './live_item_view.js';
+import { UTILITY_MODELS } from './pack_utility_art.js';
+import { assignDoor } from './portal.js';
 import { boxCenter, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
 
 const C4_LIFT = 0.14;
@@ -70,6 +72,7 @@ const MODELS = {
   frog_mine: () => frogParts(), c4: () => c4Parts(), instant_wall: () => wallParts(false),
   instant_wall_cracked: () => wallParts(true), trampoline: () => trampolineParts(),
   cow_drop: () => cowParts(), cow_drop_cracked: () => cowParts(true),
+  ...UTILITY_MODELS,
 };
 
 export function buildGeometry(parts) {
@@ -114,7 +117,8 @@ function findSurfaceNormal(point, colliders) {
 export function attachPlacedView(world, item, game) {
   if (isLiveItem(item)) return attachLiveView(world, item, game);
   const material = world._getCachedMat('placed', () => new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
-  const mesh = new THREE.Mesh(modelGeometry(world, item.itemType), material);
+  const model = item.itemType === 'portal' ? `portal_${assignDoor(game.placed.items, item)}` : item.itemType;
+  const mesh = new THREE.Mesh(modelGeometry(world, model), material);
   mesh.position.set(item.x, item.y, item.z);
   mesh.rotation.y = item.yaw;
   if (item.itemType === 'c4') {

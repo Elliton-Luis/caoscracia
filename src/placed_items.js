@@ -4,6 +4,7 @@ import { MSG } from './network/protocol.js';
 import { followChicken, receiveChickenMove } from './chicken.js';
 import { showHurt, startCowDrop } from './cow_drop.js';
 import { listDecoyShadows, stepLiveViews } from './live_item_view.js';
+import { placePortal } from './portal.js';
 import { distanceToBox, PLACED_TYPES, placedBox, snapYaw } from './placed_item_shapes.js';
 import { ejectFromWalls, launchFromTrampolines } from './placed_items_bodies.js';
 import { detonateC4, updateDetonatorHud } from './placed_items_detonator.js';
@@ -53,6 +54,7 @@ export class PlacedItems {
       thrownAt: game._gameTimeMs - grenade.age * 1000,
     };
     if (itemType === 'cow_drop') return startCowDrop(this, item);
+    if (itemType === 'portal') return placePortal(this, item);
     if (itemType !== 'instant_wall') this.create(item);
     else if (isSpotFree(this.game, placedBox({ itemType, ...base, yaw: item.yaw }))) this.create(item);
     else this.pending.push({ item, wait: WALL_WAIT_SECONDS });

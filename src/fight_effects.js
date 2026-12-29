@@ -2,6 +2,7 @@
 import { clearBoomerangGun, launchBoomerang, resolveBoomerangShot, stepBoomerangGun } from './boomerang_gun.js';
 import { applyPunch, resolvePunch, stepPunches } from './boxing_glove.js';
 import { applyBungeeEffect, clearBungees, pullByRope, resolveBungeeShot, stepBungees } from './bungee.js';
+import { applyUtilityInput, clearUtilities, stepUtilities, UTILITY_EFFECTS } from './utility_items.js';
 import { resolveFrogShot, showFrog, updateFrogHud } from './frog_form.js';
 import { hostSpit, hostSuck, markPull, pullByVacuum, showSuck, spitVacuum, stepSucking, useVacuum } from './vacuum.js';
 import { clearTanks, spawnStored, stepTanks, TANK_LIMIT } from './vacuum_tank.js';
@@ -29,6 +30,7 @@ const EFFECTS = {
   fight_pull: markPull,
   fight_tank: setTank,
   fight_spit: spawnStored,
+  ...UTILITY_EFFECTS,
   fight_boomerang: launchBoomerang,
 };
 
@@ -68,6 +70,7 @@ export function stepFightWeapons(game, dt) {
   }
   stepBungees(game);
   stepBoomerangGun(game, dt);
+  stepUtilities(game, dt);
   updateFrogHud(game);
 }
 
@@ -75,6 +78,7 @@ export function stepFightWeapons(game, dt) {
 export function applyFightInput(game, body, input, dt) {
   pullByRope(game, body, input, dt);
   pullByVacuum(game, body, input);
+  applyUtilityInput(game, body, input, dt);
 }
 
 // Devolve falso para a arma que usa o mostrador de munição comum.
@@ -87,6 +91,7 @@ export function showFightHud(game, config) {
 export function clearFightWeapons(game) {
   clearBungees(game);
   clearBoomerangGun(game);
+  clearUtilities(game);
   clearTanks(game);
   game._punches?.clear();
   game._vacuumSucking?.clear();

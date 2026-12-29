@@ -5,6 +5,9 @@ export const PLACED_TYPES = {
   instant_wall: { health: 300, lifetime: 12, limit: 1, width: 3.6, height: 2.4, thickness: 0.35, solid: true },
   trampoline: { health: 60, lifetime: 15, limit: 1, half: 0.9, height: 0.35 },
   decoy: { health: 60, lifetime: 15, limit: 1, half: 0.32, height: 1.8 },
+  banana_peel: { health: 20, lifetime: 40, limit: 3, half: 0.4, height: 0.25 },
+  fan: { health: 80, lifetime: 12, limit: 1, half: 0.5, height: 1.27 },
+  portal: { health: 100, lifetime: 20, limit: 2, half: 0.5, height: 2.2 },
   // Sem vida: a Bolha não é alvo, só para o que cruza a casca.
   bubble: { lifetime: 5, limit: 1, half: 0, height: 0 },
   cow_drop: { health: 250, lifetime: 20, limit: 1, width: 2.2, height: 1.35, thickness: 1.1, solid: true },

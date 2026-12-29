@@ -3,8 +3,10 @@
 
 import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, SKINS, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { isHiddenWeapon, isSecretWeaponCode, SECRET_UNLOCKED_MESSAGE } from './secret_weapon.js';
-import { createGroupTitle, WeaponGroupPicker } from './weapon_group_picker.js';
-import { ignoresWeaponGroups, normalizeWeaponGroups, splitByGroup } from './weapon_groups.js';
+import { WeaponGroupPicker } from './weapon_group_picker.js';
+import { ignoresWeaponGroups, normalizeWeaponGroups } from './weapon_groups.js';
+import { markActiveTab, renderWeaponCards, WeaponSearchField } from './weapon_menu.js';
+import { slotOf } from './weapon_search.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { createRoomInviteUrl, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
@@ -430,68 +432,18 @@ export class UI {
 
   _renderWeaponSelectGrid() {
     if (!this.el.weaponSelectGrid) return;
-    const cat = this._weaponSelectCat || 'primary';
-    this.el.weaponSelectTabs?.querySelectorAll('[data-start-cat]').forEach((tab) => {
-      tab.classList.toggle('active', tab.dataset.startCat === cat);
-    });
+    const slot = this._weaponSelectCat || 'primary';
+    const query = this.weaponSelectSearch?.text ?? '';
+    markActiveTab(this.el.weaponSelectTabs, 'startCat', slot, query);
     this._updateMenuSelectedWeaponLabel();
-    this.el.weaponSelectGrid.innerHTML = '';
-    if (cat === 'utility') {
-      for (const id of UTILITY_IDS) {
-        const u = GRENADES[id];
-        if (!u) continue;
-        const slotIdx = this.selectedUtilities.indexOf(id);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `hub-card${slotIdx >= 0 ? ' selected' : ''}`;
-        btn.dataset.startWeapon = id;
-
-        const icon = createPixelEmoji(u.icon || '💣', 'util-card-icon');
-
-        const name = document.createElement('span');
-        name.className = 'hub-name';
-        name.textContent = slotIdx >= 0 ? `[${slotIdx === 0 ? 'Q' : 'Z'}] ${u.name}` : u.name;
-
-        const desc = document.createElement('span');
-        desc.className = 'hub-desc';
-        desc.textContent = u.summary || `${u.cooldown}s recarga`;
-
-        btn.append(icon, name, desc);
-        this.el.weaponSelectGrid.appendChild(btn);
-      }
-      return;
-    }
-    const currentId = this.selectedLoadout[cat];
-    this._appendGroupedCards(this.el.weaponSelectGrid, WEAPON_CATEGORIES[cat] || [], (id) => {
-      const w = WEAPONS[id];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `hub-card${currentId === id ? ' selected' : ''}${w.secret ? ' secret' : ''}`;
-      btn.dataset.startWeapon = id;
-
-      const img = document.createElement('img');
-      img.src = createWeaponIconDataURL(id);
-      img.alt = w.name;
-
-      const name = document.createElement('span');
-      name.className = 'hub-name';
-      name.textContent = w.name;
-
-      const desc = document.createElement('span');
-      desc.className = 'hub-desc';
-      desc.textContent = w.summary || '';
-
-      btn.append(img, name, desc);
-      return btn;
+    renderWeaponCards(this.el.weaponSelectGrid, {
+      slot,
+      query,
+      loadout: this.selectedLoadout,
+      utilities: this.selectedUtilities,
+      isShown: (id) => !isHiddenWeapon(id, this.secretUnlocked),
+      cardKey: 'startWeapon',
     });
-  }
-
-  _appendGroupedCards(grid, ids, createCard) {
-    const shown = ids.filter((id) => WEAPONS[id] && !isHiddenWeapon(id, this.secretUnlocked));
-    for (const group of splitByGroup(shown)) {
-      grid.appendChild(createGroupTitle(group.label));
-      for (const id of group.weapons) grid.appendChild(createCard(id));
-    }
   }
 
   _renderRulesCatalog() {
@@ -878,11 +830,27 @@ export class UI {
       if (this._onPreviewSetAngle) this._onPreviewSetAngle(null, true);
     });
 
+    this.weaponSelectSearch = new WeaponSearchField({
+      input: document.getElementById('weapon-select-search'),
+      clearButton: document.getElementById('btn-clear-weapon-select-search'),
+      overlay: this.el.weaponSelectOverlay,
+      grid: this.el.weaponSelectGrid,
+      onChange: () => this._renderWeaponSelectGrid(),
+    });
+    this.hubSearch = new WeaponSearchField({
+      input: document.getElementById('hub-search'),
+      clearButton: document.getElementById('btn-clear-hub-search'),
+      overlay: this.el.arsenalOverlay,
+      grid: this.el.hubWeaponsGrid,
+      onChange: () => this.renderHubWeapons(),
+    });
+
     // Menu dedicado de Escolha das 3 Armas + 2 Utilitárias Iniciais (Loadout)
     this.el.btnOpenWeaponSelect?.addEventListener('click', () => {
       this._weaponBackup = { ...this.selectedLoadout };
       this._utilitiesBackup = [...this.selectedUtilities];
       this._weaponSelectCat = 'primary';
+      this.weaponSelectSearch.clear();
       this._renderWeaponSelectGrid();
       this.el.weaponSelectOverlay?.classList.remove('hidden');
     });
@@ -890,6 +858,8 @@ export class UI {
       const tab = e.target.closest('[data-start-cat]');
       if (!tab) return;
       this._weaponSelectCat = tab.dataset.startCat;
+      this.weaponSelectSearch.clear();
+      this.el.weaponSelectGrid.scrollTop = 0;
       this._renderWeaponSelectGrid();
     });
     this.el.btnCancelWeaponSelect?.addEventListener('click', () => {
@@ -914,11 +884,12 @@ export class UI {
     this.el.weaponSelectGrid?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-start-weapon]');
       if (!card) return;
-      const cat = this._weaponSelectCat || 'primary';
-      if (cat === 'utility') {
-        this.selectedUtilities = this._pickUtility(this.selectedUtilities, card.dataset.startWeapon);
+      const weaponId = card.dataset.startWeapon;
+      const slot = slotOf(weaponId);
+      if (slot === 'utility') {
+        this.selectedUtilities = this._pickUtility(this.selectedUtilities, weaponId);
       } else {
-        this.selectedLoadout[cat] = card.dataset.startWeapon;
+        this.selectedLoadout[slot] = weaponId;
         this.selectedWeapon = this.selectedLoadout.primary;
       }
       this._saveProfile();
@@ -1071,19 +1042,17 @@ export class UI {
       const tab = e.target.closest('[data-cat]');
       if (!tab) return;
       this._hubCategory = tab.dataset.cat;
-      for (const btn of this.el.hubTabs.querySelectorAll('.hub-tab')) {
-        btn.classList.toggle('active', btn === tab);
-      }
+      this.hubSearch.clear();
+      this.el.hubWeaponsGrid.scrollTop = 0;
       this.renderHubWeapons();
     });
 
     this.el.hubWeaponsGrid?.addEventListener('click', (e) => {
       const card = e.target.closest('[data-hub-weapon]');
       if (!card) return;
-      const cat = card.dataset.hubCat;
       const weaponId = card.dataset.hubWeapon;
       if (this._onSelectLoadoutWeapon) {
-        this._onSelectLoadoutWeapon(cat, weaponId);
+        this._onSelectLoadoutWeapon(slotOf(weaponId), weaponId);
       }
     });
 
@@ -1268,65 +1237,17 @@ export class UI {
   }
 
   renderHubWeapons() {
-    const grid = this.el.hubWeaponsGrid;
-    if (!grid) return;
-    const cat = this._hubCategory;
-    grid.innerHTML = '';
-
-    if (cat === 'utility') {
-      const picks = this._sanitizeUtilities(this._hubUtilities);
-      for (const id of UTILITY_IDS) {
-        const u = GRENADES[id];
-        if (!u) continue;
-        const slotIdx = picks.indexOf(id);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'hub-card' + (slotIdx >= 0 ? ' selected' : '');
-        btn.dataset.hubWeapon = id;
-        btn.dataset.hubCat = 'utility';
-
-        const icon = createPixelEmoji(u.icon || '💣', 'util-card-icon');
-
-        const nameEl = document.createElement('span');
-        nameEl.className = 'hub-name';
-        nameEl.textContent = slotIdx >= 0 ? `[${slotIdx === 0 ? 'Q' : 'Z'}] ${u.name}` : u.name;
-
-        const descEl = document.createElement('span');
-        descEl.className = 'hub-desc';
-        descEl.textContent = u.summary || `${u.cooldown}s recarga`;
-
-        btn.append(icon, nameEl, descEl);
-        grid.appendChild(btn);
-      }
-      return;
-    }
-
-    const ids = (WEAPON_CATEGORIES[cat] || []).filter((id) => !this._hiddenWeapons?.has(id));
-
-    this._appendGroupedCards(grid, ids, (id) => {
-      const cfg = WEAPONS[id];
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '') + (cfg.secret ? ' secret' : '');
-      btn.dataset.hubWeapon = id;
-      btn.dataset.hubCat = cat;
-      const banned = this._bannedWeapons?.has(id);
-      btn.disabled = Boolean(banned);
-
-      const img = document.createElement('img');
-      img.src = createWeaponIconDataURL(id);
-      img.alt = cfg.name;
-
-      const nameEl = document.createElement('span');
-      nameEl.className = 'hub-name';
-      nameEl.textContent = cfg.name;
-
-      const descEl = document.createElement('span');
-      descEl.className = 'hub-desc';
-      descEl.textContent = banned ? 'BANIDA NESTE MAPA' : cfg.summary || '';
-
-      btn.append(img, nameEl, descEl);
-      return btn;
+    if (!this.el.hubWeaponsGrid) return;
+    const query = this.hubSearch?.text ?? '';
+    markActiveTab(this.el.hubTabs, 'cat', this._hubCategory, query);
+    renderWeaponCards(this.el.hubWeaponsGrid, {
+      slot: this._hubCategory,
+      query,
+      loadout: this._hubLoadout,
+      utilities: this._sanitizeUtilities(this._hubUtilities),
+      isShown: (id) => !isHiddenWeapon(id, this.secretUnlocked) && !this._hiddenWeapons?.has(id),
+      banned: this._bannedWeapons,
+      cardKey: 'hubWeapon',
     });
   }
 
@@ -1531,6 +1452,8 @@ export class UI {
 
   setArsenalVisible(visible) {
     this.el.arsenalOverlay?.classList.toggle('hidden', !visible);
+    this.hubSearch?.clear();
+    if (!visible && this.el.arsenalOverlay?.contains(document.activeElement)) document.activeElement.blur();
   }
 
   showLobby(roomCode, isHost, mode = 'democracy', matchMinutes = null, objective = 'deathmatch') {
@@ -2010,7 +1933,7 @@ export class UI {
     if (!this.el.matchEndOverlay) return;
     this.el.pauseOverlay?.classList.add('hidden');
     this.el.deathOverlay?.classList.add('hidden');
-    this.el.arsenalOverlay?.classList.add('hidden');
+    this.setArsenalVisible(false);
     this.el.ruleVoteOverlay?.classList.add('hidden');
     this.el.mapVoteOverlay?.classList.add('hidden');
     this.el.rulesCatalogOverlay?.classList.add('hidden');

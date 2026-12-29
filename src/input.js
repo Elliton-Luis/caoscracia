@@ -1,5 +1,9 @@
 // Gerencia teclado, mouse e Pointer Lock de forma desacoplada da lógica do jogo.
 
+const TEXT_INPUT_TYPES = ['text', 'number'];
+
+export const isTextField = (target) => target?.tagName === 'INPUT' && TEXT_INPUT_TYPES.includes(target.type);
+
 export class InputManager {
   constructor(domElement) {
     this.domElement = domElement;
@@ -32,6 +36,8 @@ export class InputManager {
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (isTextField(e.target)) return;
+
       if (e.code === 'F3' && !e.repeat) {
         e.preventDefault();
         if (this.onDebugTogglePressed) this.onDebugTogglePressed();

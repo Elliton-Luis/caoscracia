@@ -465,6 +465,29 @@ export class AudioEngine {
     });
   }
 
+  // Um tom que desliza de uma frequência a outra: os sons das utilitárias novas.
+  playSweep({ from, to, seconds, type = 'sine', position = null, volume = 0.16 }) {
+    if (!this.sfxEnabled) return;
+    if (position) {
+      this._withSpatial(position, 4, 45, () => this.playSweep({ from, to, seconds, type, volume }));
+      return;
+    }
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const start = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(to, start + seconds);
+    gain.gain.setValueAtTime(volume * this.masterVolume * this._spatialGain + 0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + seconds);
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start + seconds);
+  }
+
   playCowMoo(sourcePos = null) {
     if (!this.sfxEnabled) return;
     if (sourcePos) {

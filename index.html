@@ -298,7 +298,7 @@
 
   <!-- Menu dedicado de Escolha das 3 Armas Iniciais -->
   <div id="weapon-select-overlay" class="overlay hidden">
-    <div class="urna-body urna-window">
+    <div class="urna-body urna-window urna-window-weapons">
       <div class="urna-window-top">
         <div>
           <h2>Armas iniciais</h2>
@@ -314,11 +314,18 @@
           <div class="hub-pick"><span>Q Utilitária</span><strong id="menu-pick-util-0">Granada</strong></div>
           <div class="hub-pick"><span>Z Utilitária</span><strong id="menu-pick-util-1">Flash</strong></div>
         </div>
-        <div class="hub-tabs" id="weapon-select-tabs">
-          <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
-          <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
-          <button type="button" class="hub-tab" data-start-cat="melee">Corpo a corpo</button>
-          <button type="button" class="hub-tab" data-start-cat="utility">Utilitárias (2)</button>
+        <div class="hub-filters">
+          <div class="hub-tabs" id="weapon-select-tabs">
+            <button type="button" class="hub-tab active" data-start-cat="primary">Principal</button>
+            <button type="button" class="hub-tab" data-start-cat="secondary">Secundária</button>
+            <button type="button" class="hub-tab" data-start-cat="melee">Corpo a corpo</button>
+            <button type="button" class="hub-tab" data-start-cat="utility">Utilitárias (2)</button>
+          </div>
+          <div class="hub-search">
+            <svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#search" /></svg>
+            <input type="text" id="weapon-select-search" placeholder="Pesquisar arma ou utilitária ( / )" aria-label="Pesquisar arma ou utilitária" aria-keyshortcuts="/" maxlength="40" autocomplete="off" spellcheck="false" />
+            <button type="button" id="btn-clear-weapon-select-search" class="hub-search-clear hidden" aria-label="Limpar pesquisa"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#clear" /></svg></button>
+          </div>
         </div>
         <div id="weapon-select-grid" class="hub-grid"></div>
       </div>
@@ -723,12 +730,13 @@
 
   <!-- Hub de Armas / Loadout (tecla M) -->
   <div id="arsenal-overlay" class="overlay hidden">
-    <div class="urna-body urna-window">
+    <div class="urna-body urna-window urna-window-weapons">
       <div class="urna-window-top">
         <div>
           <h2>Hub de armas</h2>
           <p class="urna-window-note">Altere o arsenal a cada 30 segundos. Troque de arma com 1–3 ou com a roda do mouse.</p>
         </div>
+        <p id="hub-weapon-groups" class="room-weapon-groups"></p>
         <div class="urna-display" id="hub-timer">LIBERADO</div>
       </div>
       <div class="urna-screen">
@@ -739,13 +747,19 @@
           <div class="hub-pick"><span>Q Utilitária</span><strong id="hub-pick-util-0">Granada</strong></div>
           <div class="hub-pick"><span>Z Utilitária</span><strong id="hub-pick-util-1">Flash</strong></div>
         </div>
-        <div class="hub-tabs" id="hub-tabs">
-          <button type="button" class="hub-tab active" data-cat="primary">Grande</button>
-          <button type="button" class="hub-tab" data-cat="secondary">Pequena</button>
-          <button type="button" class="hub-tab" data-cat="melee">Arma branca</button>
-          <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
+        <div class="hub-filters">
+          <div class="hub-tabs" id="hub-tabs">
+            <button type="button" class="hub-tab active" data-cat="primary">Grande</button>
+            <button type="button" class="hub-tab" data-cat="secondary">Pequena</button>
+            <button type="button" class="hub-tab" data-cat="melee">Arma branca</button>
+            <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
+          </div>
+          <div class="hub-search">
+            <svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#search" /></svg>
+            <input type="text" id="hub-search" placeholder="Pesquisar arma ou utilitária ( / )" aria-label="Pesquisar arma ou utilitária" aria-keyshortcuts="/" maxlength="40" autocomplete="off" spellcheck="false" />
+            <button type="button" id="btn-clear-hub-search" class="hub-search-clear hidden" aria-label="Limpar pesquisa"><svg class="urna-icon" aria-hidden="true"><use href="./menu-icons.svg#clear" /></svg></button>
+          </div>
         </div>
-        <p id="hub-weapon-groups" class="room-weapon-groups"></p>
         <div id="hub-weapons-grid" class="hub-grid"></div>
       </div>
       <div class="urna-window-keys">

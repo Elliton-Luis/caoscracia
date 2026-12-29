@@ -55,7 +55,7 @@ for (const list of [['pistols'], ['melee', 'pistols'], ['rifles', 'rifles', 'nad
 
 test('T-64 comp. 11: as utilitárias do Só Bizarrice são as do contrato', () => {
   const expected = ['frog_mine', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb', 'impulse', 'vortex',
-    ...(GRENADES.cow_drop ? ['cow_drop'] : [])];
+    'cow_drop', 'banana_peel', 'swap_grenade', 'fan', 'portal'].filter((id) => GRENADES[id]);
   // A vaca (task 66) pode já estar na lista antes de existir.
   assert.deepEqual(sorted(WEIRD_UTILITIES.filter((id) => GRENADES[id])), sorted(expected));
 });

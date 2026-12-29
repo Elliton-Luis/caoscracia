@@ -53,6 +53,8 @@ import { admitPiercingShot, pierceThinWall } from './wall_pierce.js';
 import { admitStun, applyStun, cannotAttack, freezeInput, handsBusy, isStunned, sparkStunnedPlayers } from './stun.js';
 import { applyFightEffect, applyFightInput, clearFightWeapons, handleFightRequest, resolveFightShot, showFightHud,
   stepFightWeapons, useFightAltFire, useFightTrigger } from './fight_effects.js';
+import { showSwap } from './swap_grenade.js';
+import { detonateUtility } from './utility_items.js';
 import {
   applyUtilityPushes, collectBlastReactions, collectForceReactions, collectShotReactions,
   computeGravityPull, computeImpulsePush, computeWindPush, resolveReactions,
@@ -4906,9 +4908,11 @@ export class Game {
         } else if (cfg.id === 'molotov') {
           if (now < (shooter.nextMolotovAt ?? 0)) return;
           shooter.nextMolotovAt = now + cfg.cooldown * 1000;
-        } else if (cfg.placed) {
+        } else if (cfg.placed || cfg.id === 'swap_grenade') {
           if (now < (shooter.nextPlacedAt.get(cfg.id) ?? 0)) return;
-          shooter.nextPlacedAt.set(cfg.id, now + cfg.cooldown * PLACED_COOLDOWN_TOLERANCE_MS);
+          // A Troca-Troca sem rival volta em meia recarga, o mínimo que o host aceita.
+          const wait = cfg.placed ? cfg.cooldown : cfg.cooldown / 2;
+          shooter.nextPlacedAt.set(cfg.id, now + wait * PLACED_COOLDOWN_TOLERANCE_MS);
         }
       }
       shooter.spawnProtectionTimer = 0;
@@ -4944,6 +4948,7 @@ export class Game {
       this.placed.settle(grenade, point);
       return;
     }
+    if (detonateUtility(this, grenade, point)) return;
     if (cfg.id === 'sticky_grenade') point = findStickyBlastPoint(this, grenade, point);
 
     if (cfg.id === 'flash') {
@@ -5355,6 +5360,7 @@ export class Game {
   }
 
   _applyGrenadeExplode(msg) {
+    if (msg.grenadeType === 'swap_grenade') return showSwap(this, msg);
     this.world.removeGrenade(msg.id);
     // As ondas da Recursão têm id próprio: o convidado também remove a granada original.
     if (msg.grenadeId) this.world.removeGrenade(msg.grenadeId);

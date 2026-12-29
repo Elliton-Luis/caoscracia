@@ -582,9 +582,9 @@ button.rule-vote-card.selected:enabled:hover,
 .hub-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
   align-content: start;
-  gap: 10px;
+  gap: 16px;
   min-height: 0;
   padding-right: 8px;
   overflow-y: auto;
@@ -601,8 +601,10 @@ button.rule-vote-card.selected:enabled:hover,
 .hub-card {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 8px 10px;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  overflow-wrap: anywhere;
 }
 
 .hub-card:disabled {
@@ -613,9 +615,10 @@ button.rule-vote-card.selected:enabled:hover,
 
 .hub-card img {
   width: 100%;
-  height: 84px;
-  margin-bottom: 3px;
-  padding: 6px;
+  height: 120px;
+  flex-shrink: 0;
+  margin-bottom: 4px;
+  padding: 8px;
   border: 3px solid var(--urna-ink);
   background: var(--urna-screen-dim);
   image-rendering: pixelated;
@@ -623,12 +626,151 @@ button.rule-vote-card.selected:enabled:hover,
 }
 
 .hub-name {
-  font: 24px/0.95 var(--urna-pixel-font);
+  font: 26px/1 var(--urna-pixel-font);
 }
 
 .hub-desc {
-  font-size: 12.5px;
-  line-height: 1.3;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+#hub-weapon-groups {
+  flex: 1 1 0;
+  color: var(--urna-plastic-text);
+}
+
+.hub-filters {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+}
+
+.hub-filters .hub-tabs {
+  flex: 1;
+}
+
+.hub-search {
+  position: relative;
+  flex: 0 0 340px;
+}
+
+.hub-search > .urna-icon {
+  position: absolute;
+  top: 10px;
+  left: 13px;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.urna-body .hub-search input {
+  padding: 0 48px 0 44px;
+}
+
+.urna-body .hub-search input:placeholder-shown {
+  padding-right: 6px;
+}
+
+.urna-body .hub-search input:focus {
+  outline-offset: 0;
+}
+
+.hub-search input::placeholder {
+  color: var(--urna-ink-muted);
+  opacity: 1;
+}
+
+.hub-search-clear {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--urna-ink);
+  cursor: pointer;
+}
+
+.hub-search-clear .urna-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.hub-search-clear:hover {
+  background: var(--urna-screen-dim);
+}
+
+.hub-search-clear:focus-visible {
+  outline: 3px dashed var(--urna-ink);
+  outline-offset: -3px;
+}
+
+.hub-empty {
+  grid-column: 1 / -1;
+  padding: 24px 0;
+  font-size: 17px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Menus de armas em tela larga: as teclas sobem para o topo e a lista fica com a altura delas */
+@media (min-width: 1024px) {
+  .urna-window-weapons {
+    --window-zoom: 1;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    gap: 12px 24px;
+    width: min(96vw / var(--window-zoom), 1800px / var(--window-zoom));
+    height: calc(96vh / var(--window-zoom));
+    max-height: none;
+    padding: 10px 28px 14px;
+  }
+
+  .urna-window-weapons .urna-window-top {
+    min-height: 0;
+    padding-left: 10px;
+  }
+
+  .urna-window-weapons h2 {
+    font-size: 34px;
+  }
+
+  .urna-window-weapons .urna-window-note {
+    margin-top: 1px;
+  }
+
+  .urna-window-weapons .urna-window-keys {
+    grid-area: 1 / 2;
+    align-items: center;
+    margin: 0 3px 7px;
+  }
+
+  .urna-window-weapons .urna-window-keys .urna-key {
+    min-width: 190px;
+    height: 42px;
+  }
+
+  .urna-window-weapons .urna-screen {
+    grid-area: 2 / 1 / 3 / 3;
+    gap: 10px;
+    padding: 10px 14px;
+    border-width: 10px;
+  }
+
+  .urna-window-weapons .hub-pick {
+    padding: 3px 10px 4px;
+  }
+}
+
+/* O zoom da urna em tela grande (menu.css) multiplica vw e vh */
+@media (min-width: 1600px) and (min-height: 900px) {
+  .urna-window-weapons {
+    --window-zoom: 1.3334;
+  }
 }
 
 /* Personagem */
@@ -1599,6 +1741,113 @@ button.rule-vote-card.selected:enabled:hover,
 
   .next-match-line {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Menus de armas em tela estreita: a janela cabe na tela e só a lista rola */
+@media (max-width: 1000px) {
+  .hub-filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hub-search {
+    flex: none;
+  }
+}
+
+@media (max-width: 1000px) and (min-height: 600px) {
+  .overlay:has(> .urna-window-weapons) {
+    padding: 8px 0;
+    overflow: hidden;
+  }
+
+  .urna-window-weapons {
+    gap: 10px;
+    height: calc(100dvh - 16px);
+    padding: 16px 12px 12px;
+  }
+
+  .urna-window-weapons .urna-window-top {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 0;
+    padding: 0 14px;
+  }
+
+  #hub-weapon-groups {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .urna-window-weapons h2 {
+    font-size: 28px;
+  }
+
+  .urna-window-weapons .urna-window-note {
+    display: none;
+  }
+
+  .urna-window-weapons .urna-display {
+    padding: 4px 8px;
+    font-size: 20px;
+  }
+
+  .urna-window-weapons .urna-screen {
+    gap: 8px;
+    padding: 10px 8px;
+    border-width: 8px;
+  }
+
+  .urna-window-weapons .hub-loadout-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .urna-window-weapons .hub-pick {
+    grid-column: span 2;
+    padding: 2px 6px 3px;
+    border-left: 3px solid var(--urna-ink);
+  }
+
+  .urna-window-weapons .hub-pick:nth-child(n + 4) {
+    grid-column: span 3;
+    border-top: 3px solid var(--urna-ink);
+  }
+
+  .urna-window-weapons .hub-pick:is(:nth-child(1), :nth-child(4)) {
+    border-left: 0;
+  }
+
+  .urna-window-weapons .hub-pick span {
+    font-size: 11px;
+  }
+
+  .urna-window-weapons .hub-pick strong {
+    display: block;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .urna-window-weapons .hub-tab {
+    height: 34px;
+    font-size: 20px;
+  }
+
+  .urna-window-weapons .urna-window-keys {
+    flex-direction: row;
+    gap: 14px;
+    margin: 0 3px 11px;
+  }
+
+  .urna-window-weapons .urna-window-keys .urna-key {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    min-height: 0;
+    padding: 0 10px;
+    font-size: 22px;
   }
 }
 

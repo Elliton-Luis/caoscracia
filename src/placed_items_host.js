@@ -4,6 +4,7 @@ import { PLAYER } from './config.js';
 import { landCow } from './cow_drop.js';
 import { MSG } from './network/protocol.js';
 import { hasLineOfSight } from './physics.js';
+import { stepUtilityItem } from './utility_items.js';
 import { bodyTouchesBox, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
 import { explodeItem } from './placed_items_damage.js';
 import { bodyScaleOf } from './shrink.js';
@@ -43,6 +44,8 @@ function stepItem(placed, item, dt) {
   // Uma explosão neste mesmo passo pode já ter removido o objeto.
   if (!placed.items.has(item.id)) return;
   item.age += dt;
+  stepUtilityItem(placed, item, dt);
+  if (!placed.items.has(item.id)) return;
   if (PLACED_TYPES[item.itemType].moves) {
     stepChicken(placed, item, dt);
   } else if (item.triggerLeft !== null) {

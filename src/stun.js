@@ -1,4 +1,5 @@
 // Atordoamento (Taser): o host decide, com imunidade depois de cada choque.
+import { isSliding } from './banana_peel.js';
 const STUN_IMMUNITY_MS = 2000;
 const MAX_STUN_MS = 2000;
 const SPARK_INTERVAL_MS = 140;
@@ -14,7 +15,7 @@ export function handsBusy(player, nowMs) {
 
 // O susto também impede os golpes e os tiros, mas não o movimento.
 export function cannotAttack(player, nowMs) {
-  return handsBusy(player, nowMs) || (player?.oddStatus?.startle ?? 0) > nowMs;
+  return handsBusy(player, nowMs) || isSliding(player, nowMs) || (player?.oddStatus?.startle ?? 0) > nowMs;
 }
 
 export function admitStun(victim, nowMs, durationMs) {

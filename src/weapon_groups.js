@@ -31,7 +31,8 @@ export const WEAPON_GROUPS = {
 };
 
 export const WEIRD_UTILITIES = ['frog_mine', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb',
-  'impulse', 'vortex', 'cow_drop'];
+  'impulse', 'vortex', 'cow_drop',
+  'banana_peel', 'fan', 'swap_grenade', 'portal'];
 
 const ALL_GROUPS = Object.keys(WEAPON_GROUPS);
 

@@ -1458,7 +1458,8 @@ export const EFFECTS = {
 
 // Utilitários arremessáveis (o jogador escolhe 2 para usar nas teclas [Q] e [Z]):
 export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex',
-  'frog_mine', 'c4', 'instant_wall', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb', 'cow_drop'];
+  'frog_mine', 'c4', 'instant_wall', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb', 'cow_drop',
+  'banana_peel', 'fan', 'swap_grenade', 'portal'];
 export const DEFAULT_UTILITIES = ['frag', 'flash'];
 
 export const GRENADES = {
@@ -1676,6 +1677,51 @@ export const GRENADES = {
     fuse: 4,
     throwSpeed: 13,
     color: 0xf4f1ea,
+  },
+  banana_peel: {
+    id: 'banana_peel',
+    name: 'Casca de Banana',
+    icon: '🍌',
+    summary: 'Quem pisa escorrega sem controle e sem atirar · 3 no chão · 20s recarga',
+    placed: true,
+    cooldown: 20,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0xfacc15,
+  },
+  fan: {
+    id: 'fan',
+    name: 'Ventilador',
+    icon: '🌀',
+    summary: 'Sopra pessoas, bombas e fumaça por 12s · 28s recarga',
+    placed: true,
+    cooldown: 28,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x0e7490,
+  },
+  swap_grenade: {
+    id: 'swap_grenade',
+    name: 'Granada Troca-Troca',
+    icon: '🔀',
+    summary: 'Você troca de lugar com o rival mais perto da explosão · 30s recarga',
+    cooldown: 30,
+    fuse: 1.6,
+    throwSpeed: 18,
+    radius: 5,
+    color: 0xc084fc,
+    explosionColor: 0xd8b4fe,
+  },
+  portal: {
+    id: 'portal',
+    name: 'Portal',
+    icon: '🚪',
+    summary: 'Dois arremessos ligam duas portas por 20s · 35s recarga',
+    placed: true,
+    cooldown: 35,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0x0ea5e9,
   },
   // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, dano cheio só no epicentro)
   mgl: {
