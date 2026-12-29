@@ -3,6 +3,8 @@
 
 import { COSMETICS, DEFAULT_APPEARANCE, DEFAULT_UTILITIES, GRENADES, MAPS, PLAYABLE_MAP_IDS, SKINS, UTILITY_IDS, WEAPONS, WEAPON_CATEGORIES } from './config.js';
 import { isHiddenWeapon, isSecretWeaponCode, SECRET_UNLOCKED_MESSAGE } from './secret_weapon.js';
+import { createGroupTitle, WeaponGroupPicker } from './weapon_group_picker.js';
+import { ignoresWeaponGroups, normalizeWeaponGroups, splitByGroup } from './weapon_groups.js';
 import { ACCUMULATE_RULE, BAN_WEAPON, CHAOS_RULES, CHOOSE_RULE, normalizeChaosIntervalSeconds, REMOVE_RULE } from './rule_vote.js';
 import { createRoomInviteUrl, ROOM_MODES } from './network/protocol.js';
 import { PRACTICE_ACHIEVEMENTS } from './practice_challenges.js';
@@ -261,6 +263,8 @@ export class UI {
     this.selectedAppearance = normalizeAppearance(saved.appearance);
     this.selectedMap = (saved.mapId === 'random' || MAPS[saved.mapId]) ? saved.mapId : 'arena_01';
     this.secretUnlocked = saved.secretWeaponUnlocked === true;
+    this.weaponGroups = normalizeWeaponGroups(saved.weaponGroups);
+    this._hiddenWeapons = new Set();
     const isPrimary = (id) => WEAPON_CATEGORIES.primary.includes(id) && !isHiddenWeapon(id, this.secretUnlocked);
     this.selectedWeapon = isPrimary(saved.weaponId) ? saved.weaponId : 'ak47';
     this.selectedLoadout = {
@@ -377,6 +381,7 @@ export class UI {
         loadout: { ...this.selectedLoadout },
         utilities: [...this.selectedUtilities],
         secretWeaponUnlocked: this.secretUnlocked,
+        weaponGroups: this.weaponGroups,
         matchDurationMin: this.matchDurationMin,
         chaosIntervalSeconds: this.getChaosIntervalSeconds(),
         roomMode: this.getRoomMode(),
@@ -457,9 +462,8 @@ export class UI {
       return;
     }
     const currentId = this.selectedLoadout[cat];
-    for (const id of (WEAPON_CATEGORIES[cat] || [])) {
+    this._appendGroupedCards(this.el.weaponSelectGrid, WEAPON_CATEGORIES[cat] || [], (id) => {
       const w = WEAPONS[id];
-      if (!w || isHiddenWeapon(id, this.secretUnlocked)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `hub-card${currentId === id ? ' selected' : ''}${w.secret ? ' secret' : ''}`;
@@ -478,7 +482,15 @@ export class UI {
       desc.textContent = w.summary || '';
 
       btn.append(img, name, desc);
-      this.el.weaponSelectGrid.appendChild(btn);
+      return btn;
+    });
+  }
+
+  _appendGroupedCards(grid, ids, createCard) {
+    const shown = ids.filter((id) => WEAPONS[id] && !isHiddenWeapon(id, this.secretUnlocked));
+    for (const group of splitByGroup(shown)) {
+      grid.appendChild(createGroupTitle(group.label));
+      for (const id of group.weapons) grid.appendChild(createCard(id));
     }
   }
 
@@ -671,6 +683,7 @@ export class UI {
     const teamElements = { colorField: this.el.teamColorField, colorPreview: this.el.teamColorPreview,
       soloNote: this.el.teamSoloNote };
     this._setStepSummary('teams', renderTeamMenu(this.el.menuScreen, teamElements, this.getMatchObjective()));
+    this.weaponGroupPicker?.setVisible(!ignoresWeaponGroups(this.getMatchObjective()));
   }
 
   _bindMenuSteps() {
@@ -680,6 +693,15 @@ export class UI {
       backButton: this.el.btnMenuBack,
       nextButton: this.el.btnMenuNext,
       finishButton: this.el.btnCreate,
+    });
+    this.weaponGroupPicker = new WeaponGroupPicker({
+      field: document.getElementById('weapon-group-field'),
+      options: document.getElementById('weapon-group-options'),
+      saved: this.weaponGroups,
+      onChange: (groups) => {
+        this.weaponGroups = groups;
+        this._saveProfile();
+      },
     });
     const rememberChoice = () => {
       this._updateMatchSummaries();
@@ -1279,11 +1301,10 @@ export class UI {
       return;
     }
 
-    const ids = WEAPON_CATEGORIES[cat] || [];
+    const ids = (WEAPON_CATEGORIES[cat] || []).filter((id) => !this._hiddenWeapons?.has(id));
 
-    for (const id of ids) {
+    this._appendGroupedCards(grid, ids, (id) => {
       const cfg = WEAPONS[id];
-      if (!cfg || isHiddenWeapon(id, this.secretUnlocked)) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hub-card' + (this._hubLoadout[cat] === id ? ' selected' : '') + (cfg.secret ? ' secret' : '');
@@ -1305,8 +1326,22 @@ export class UI {
       descEl.textContent = banned ? 'BANIDA NESTE MAPA' : cfg.summary || '';
 
       btn.append(img, nameEl, descEl);
-      grid.appendChild(btn);
+      return btn;
+    });
+  }
+
+  getWeaponGroups() {
+    return this.weaponGroups;
+  }
+
+  // Lobby e Hub mostram o que vale na sala.
+  showRoomWeapons(hidden, text) {
+    this._hiddenWeapons = hidden;
+    for (const id of ['lobby-weapon-groups', 'hub-weapon-groups']) {
+      const line = document.getElementById(id);
+      if (line) line.textContent = text;
     }
+    this.renderHubWeapons();
   }
 
   updateHubDraft(draft, utilities = null) {
@@ -1449,6 +1484,16 @@ export class UI {
 
   setStunned(stunned) {
     this.el.stunOverlay?.classList.toggle('hidden', !stunned);
+  }
+
+  // Segundos que faltam como sapo; null esconde o aviso.
+  setFrog(left) {
+    if (left === null && !this._frogNotice) return;
+    this._frogNotice ??= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'frog-notice' }));
+    this._frogNotice.hidden = left === null;
+    if (left === null) return;
+    const text = left > 0 ? `VOCÊ É UM SAPO · ${Math.ceil(left)}s` : 'VOCÊ É UM SAPO · SEM ESPAÇO PARA VOLTAR';
+    if (this._frogNotice.textContent !== text) this._frogNotice.textContent = text;
   }
 
   setShieldStatus(shield) {

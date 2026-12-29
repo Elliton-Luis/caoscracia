@@ -1,8 +1,10 @@
 import { PACK_WEAPON_ART } from './pack_weapon_art.js';
 import { PACK_WEAPON_ART_2 } from './pack_weapon_art_2.js';
+import { PACK_WEAPON_ART_3 } from './pack_weapon_art_3.js';
 
 // Silhuetas 64×36: a frente do item aponta para a direita. A mesma arte vira ícone e malha 3D.
 export const ODD_WEAPON_ART = {
+  ...PACK_WEAPON_ART_3,
   chaos_laser: PACK_WEAPON_ART_2.chaos_laser,
   grapple_gun: PACK_WEAPON_ART_2.grapple_gun,
   shrink_pistol: PACK_WEAPON_ART.shrink_pistol,

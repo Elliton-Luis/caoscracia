@@ -9,7 +9,7 @@ const HOP_HEIGHT = 1;
 
 const part = (size, position, color, tilt = 0) => ({ size, position, color, tilt });
 
-function frogParts() {
+export function frogParts() {
   const green = 0x3fbf2f, dark = 0x1f7a1c, belly = 0xe8e36a, white = 0xffffff, black = 0x101010;
   const parts = [
     part([0.38, 0.14, 0.34], [0, 0.12, 0.02], green), part([0.4, 0.06, 0.3], [0, 0.05, 0], belly),

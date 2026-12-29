@@ -15,7 +15,7 @@ const toVector = ({ x, y, z }) => new THREE.Vector3(x, y, z);
 const isFinitePoint = (p) => [p?.x, p?.y, p?.z].every(Number.isFinite);
 
 // Primeira superfície do mapa entre `from` e um pouco além de `to`.
-function castToward(world, from, to) {
+export function castToward(world, from, to) {
   const direction = to.clone().sub(from);
   const length = direction.length();
   direction.normalize();

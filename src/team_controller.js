@@ -115,7 +115,7 @@ export class TeamController {
   }
 
   recordKill(attacker, victim) {
-    if (this.game._matchObjective !== 'deathmatch' || !attacker || attacker === victim) return;
+    if (!['deathmatch', 'bizarre'].includes(this.game._matchObjective) || !attacker || attacker === victim) return;
     if (!areAllies(attacker, victim)) this.addPoints(attacker.id, KILL_POINTS);
   }
 

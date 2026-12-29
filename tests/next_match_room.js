@@ -147,22 +147,24 @@ export function createRoom(t) {
         flush();
       }
     },
-    async host({ mode = 'normal', objective = 'deathmatch', teams = null } = {}) {
+    async host({ mode = 'normal', objective = 'deathmatch', teams = null, weaponGroups, prepare } = {}) {
       const peer = open(HOST);
       // A criação é assíncrona: o document do host fica ativo até ela acabar.
       current = peer;
       Object.assign(globalThis, { document: peer.document, localStorage: peer.storage });
-      await peer.game._createRoom({ name: 'Hugo', mode, objective, matchMinutes: 5, teams });
+      const extra = prepare?.(peer) ?? {};
+      await peer.game._createRoom({ name: 'Hugo', mode, objective, matchMinutes: 5, teams, weaponGroups, ...extra });
       current = null;
       flush();
       return peer;
     },
-    async join(id, code = ROOM_CODE) {
+    async join(id, code = ROOM_CODE, { loadout } = {}) {
       const peer = open(id);
       peers.get(HOST).game.net.connections.set(id, {});
       current = peer;
       Object.assign(globalThis, { document: peer.document, localStorage: peer.storage });
-      await peer.game._joinRoom({ name: id, code });
+      if (loadout) peer.game.ui.selectedLoadout = { ...loadout };
+      await peer.game._joinRoom({ name: id, code, weaponId: loadout?.primary });
       current = null;
       flush();
       return peer;

@@ -200,6 +200,8 @@ export class RuleVoteRound {
     this.random = random;
     this.id = 0;
     this.excludedRules = new Set();
+    // Armas de categoria desligada na sala: fora da imposição e do banimento.
+    this.hiddenWeapons = new Set();
     this.reset();
   }
 
@@ -244,7 +246,8 @@ export class RuleVoteRound {
 
   banCandidates() {
     return Object.values(WEAPON_CATEGORIES).flatMap((ids) => {
-      const available = ids.filter((id) => !WEAPONS[id].secret && !this.bannedWeapons.includes(id));
+      const available = ids.filter((id) => !WEAPONS[id].secret && !this.bannedWeapons.includes(id) &&
+        !this.hiddenWeapons.has(id));
       return available.length > 1 ? available : [];
     });
   }
@@ -252,7 +255,8 @@ export class RuleVoteRound {
   effectCandidates() {
     return Object.keys(CHAOS_RULES).filter((id) => {
       const rule = CHAOS_RULES[id];
-      return rule.effects && !this.excludedRules.has(id) && !this.bannedWeapons.includes(rule.effects.forcedWeapon);
+      return rule.effects && !this.excludedRules.has(id) && !this.bannedWeapons.includes(rule.effects.forcedWeapon) &&
+        !this.hiddenWeapons.has(rule.effects.forcedWeapon);
     });
   }
 

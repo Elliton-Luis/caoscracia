@@ -1,7 +1,7 @@
 // A tecla da C4: detona em vez de arremessar enquanto a C4 do jogador existe.
 import { MSG } from './network/protocol.js';
 import { explodeItem } from './placed_items_damage.js';
-import { isStunned } from './stun.js';
+import { handsBusy } from './stun.js';
 
 const C4_ARM_MS = 500;
 // O pedido do convidado chega com a variação da rede.
@@ -30,7 +30,7 @@ export function pressDetonator(placed, grenadeId) {
 export function detonateC4(placed, ownerId) {
   const { game } = placed;
   const owner = game.players.get(ownerId);
-  if (!owner?.alive || isStunned(owner, game._gameTimeMs) || game._matchEnded) return;
+  if (!owner?.alive || handsBusy(owner, game._gameTimeMs) || game._matchEnded) return;
   if (game._chaosEffects.forcedWeapon || game.objective.limitsWeapons || game.coup.blocksActions) return;
   const item = findC4(placed, ownerId);
   if (item) {

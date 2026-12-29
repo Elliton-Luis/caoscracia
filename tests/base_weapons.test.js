@@ -127,9 +127,11 @@ test('T-28 comp. 7: a M4 dá mais dano por tiro que a M4A1 Silenciada', () => {
 
 test('T-28 comp. 7: a M4 abre menos que toda outra arma automática de bala, com e sem mira', () => {
   const rivals = WEAPON_LIST.filter((weapon) => weapon.id !== 'm4' && weapon.automatic && !weapon.melee &&
-    !weapon.explosive && !weapon.isFlamethrower && !weapon.isGrenadeLauncher && !weapon.laser);
+    !weapon.explosive && !weapon.isFlamethrower && !weapon.isGrenadeLauncher && !weapon.laser && !weapon.fight);
   assert.ok(['ak47', 'm4a1', 'smg'].every((id) => rivals.includes(WEAPONS[id])));
   assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.laser).map((weapon) => weapon.id), ['chaos_laser']);
+  // Armas que mudam a luta (task 65) não são de bala: só o Aspirador é automático.
+  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.fight && weapon.automatic).map((weapon) => weapon.id), ['vacuum_gun']);
   for (const key of SPREADS) {
     assert.deepEqual(rivals.filter((weapon) => !(WEAPONS.m4[key] < weapon[key])).map((weapon) => weapon.id), [], key);
   }

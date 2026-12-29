@@ -86,6 +86,20 @@ export const ODD_WEAPONS = [
   melee('broken_keytar', 42, 'Teclado de Palco', 'TECLADO', 'O acorde desmancha mísseis, granadas e outros projéteis próximos',
     { damage: 42, rpm: 58, range: 2.75, swingType: 'heavy' },
     { name: 'Acorde Dissonante', type: 'sonic', radius: 6.5, cooldown: 7, color: 0xe879f9 }),
+  // Armas que mudam a luta: o campo `fight` escolhe a regra (fight_effects.js).
+  sidearm('frog_pistol', 74, 'Pistola Sapo', 'SAPO', 'O rival vira sapo por 4s: pequeno, pulando alto e sem atacar · Não fere', 0x4ade80,
+    { fight: 'frog', frogDuration: 4, headshotMultiplier: 1, magSize: 2, reloadTime: 3, maxRange: 40, spread: 0.01, adsSpread: 0.002, tracerDuration: 0.2, tracerSpeed: 70 }),
+  { id: 'bungee_gun', slot: 75, name: 'Corda Elástica', shortName: 'CORDA', category: 'primary', fight: 'rope',
+    summary: 'Dois acertos ligam um rival a outro, ou a uma parede, por 6s · Não fere', tracerColor: 0xfacc15, damage: 0, rpm: 110,
+    pellets: 1, magSize: 2, reloadTime: 3, maxRange: 35, spread: 0.008, adsSpread: 0.002, adsFov: 60, automatic: false,
+    moveSpeedMult: 1, recoilKick: 0.035, cameraKick: 0.012, soundProfile: 'crossbow', noBulletHole: true, noTracer: true, rope: true },
+  { id: 'vacuum_gun', slot: 76, name: 'Aspirador', shortName: 'ASPIRADOR', category: 'primary', fight: 'vacuum', altFire: true,
+    summary: 'Segure para sugar bombas e rivais · Botão direito cospe o último objeto ou sopra', tracerColor: 0x93c5fd, damage: 0,
+    rpm: 600, pellets: 1, magSize: 1, reloadTime: 0, infiniteAmmo: true, maxRange: 10, spread: 0, automatic: true,
+    moveSpeedMult: 0.95, recoilKick: 0, cameraKick: 0, soundProfile: 'wind', noBulletHole: true, noTracer: true },
+  sidearm('boxing_glove', 77, 'Luva de Boxe de Mola', 'LUVA', 'O soco de mola arremessa o rival · Quem bate em alguém cai junto', 0xcbd5e1,
+    { fight: 'punch', damage: 10, headshotMultiplier: 1, magSize: 1, reloadTime: 1.2, rpm: 60, maxRange: 6, spread: 0, adsSpread: 0, soundProfile: 'throwing_knives', noTracer: true, rope: true, ropeTip: 0xdc2626 }),
+
   // Arma secreta: precisa ser a última, para fechar a lista das principais.
   { id: 'chaos_laser', slot: 73, name: 'Raio do Caos', shortName: 'RAIO', category: 'primary', secret: true, laser: true,
     summary: 'Empurra, quica e desvia bombas · Botão direito: rajada · Atire no chão e suba',

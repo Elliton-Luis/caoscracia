@@ -1605,3 +1605,21 @@ h2 {
 @keyframes sticky-pulse {
   50% { background: rgba(220, 38, 38, 0.95); }
 }
+
+.frog-notice {
+  position: fixed;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border: 2px solid #14532d;
+  background: rgba(22, 101, 52, 0.85);
+  color: #ecfccb;
+  font: bold 18px monospace;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.frog-notice[hidden] {
+  display: none;
+}

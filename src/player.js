@@ -7,7 +7,8 @@ import { COSMETICS, DEFAULT_APPEARANCE, MATCH, PLAYER, SKINS, WEAPONS } from './
 import { HAND_MODELS } from './bow_model.js';
 import { AIM_DEPTH, aimHeightFor } from './aim_pose.js';
 import { buildRiotShieldModel } from './riot_shield_model.js';
-import { bodyScaleOf } from './shrink.js';
+import { syncFrogBody } from './frog_body.js';
+import { bodyScaleOf, isFrog } from './shrink.js';
 import { findBodyGroundBelow } from './body_ground.js';
 import { createExtrudedWeaponGeometry } from './textures.js';
 import { createReloadVisual, reloadPose, updateReloadVisual } from './reload_visual.js';
@@ -1303,6 +1304,8 @@ export class Player {
   }
 
   triggerMuzzleFlash() {
+    // Arma sem rastro é mecânica: não solta clarão.
+    if (WEAPONS[this.weaponId]?.noTracer) return;
     this.muzzleFlashTimer = 0.048;
     const flash = this.viewmodelWeapon?.userData?.muzzleFlash || this.remoteWeaponMesh?.userData?.muzzleFlash;
     if (flash) {
@@ -1345,7 +1348,7 @@ export class Player {
       const hiddenByScope = Boolean(fpAnim?.scoped);
       const isAiming = Boolean(fpAnim?.aiming) && !hiddenByScope;
       const isTransparentSight = Boolean(fpAnim?.transparentSight) && isAiming;
-      this.viewmodel.visible = this.alive && !hiddenByScope;
+      this.viewmodel.visible = this.alive && !hiddenByScope && !isFrog(this);
 
       this.recoilOffset = Math.max(0, this.recoilOffset - dt * 0.42);
       this.recoilPitch = Math.max(0, this.recoilPitch - dt * 1.15);
@@ -1521,6 +1524,8 @@ export class Player {
     if (!this.meshGroup) return;
     const invisible = Boolean(this.chaosInvisible || this.cloakInvisible);
     if (invisible) this.meshGroup.visible = false;
+    // Antes do ragdoll: ao morrer, o corpo da pessoa volta.
+    if (!this.alive) syncFrogBody(this);
     if (this.ragdoll?.active) return;
     this.meshGroup.visible = this.alive && !invisible;
     this.meshGroup.position.set(this.x, this.y + (this._runBounce || 0), this.z);
@@ -1573,6 +1578,7 @@ export class Player {
         }
       }
     }
+    syncFrogBody(this);
   }
 
   getHitMeshes(out = []) {

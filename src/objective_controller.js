@@ -1,3 +1,4 @@
+import { BizarreRound, equipBizarreKit, findKit } from './bizarre_mode.js';
 import { GUN_GAME_EXCLUDED_RULES, GunGameRound, gunGameWeaponAt } from './gun_game.js';
 import { LeaderHuntRound } from './leader_hunt.js';
 import { MSG } from './network/protocol.js';
@@ -8,8 +9,9 @@ const ROUND_BY_OBJECTIVE = {
   gungame: () => new GunGameRound(),
   leader_hunt: () => new LeaderHuntRound(),
   zone: createZoneRound,
+  bizarre: () => new BizarreRound(),
 };
-const EXTRA_STATE_BY_OBJECTIVE = { zone: ZONE_INITIAL_STATE };
+const EXTRA_STATE_BY_OBJECTIVE = { zone: ZONE_INITIAL_STATE, bizarre: { kits: [] } };
 const WEAPON_SLOT_COUNT = 3;
 
 const scoreIn = (state, id) => state?.scores.find(([playerId]) => playerId === id)?.[1] ?? 0;
@@ -25,6 +27,30 @@ export class ObjectiveController {
     return this.game.objectiveState?.objective === 'gungame';
   }
 
+  get isBizarre() {
+    return this.game.objectiveState?.objective === 'bizarre';
+  }
+
+  // O Hub fecha quando é o modo que escolhe as armas.
+  get locksLoadout() {
+    return this.limitsWeapons || this.isBizarre;
+  }
+
+  allowsUtility(playerId, utilityId) {
+    return !this.isBizarre || Boolean(findKit(this.game.objectiveState, playerId)?.utilities.includes(utilityId));
+  }
+
+  // O sorteio do começo sai depois da mensagem que abre a partida no convidado.
+  publishKits() {
+    if (this.isBizarre && this.game.objectiveRound) this.publish();
+  }
+
+  renewKit(playerId) {
+    if (!this.isBizarre || !this.game.objectiveRound) return;
+    this.game.objectiveRound.draw(playerId);
+    this.publish();
+  }
+
   start() {
     const { game } = this;
     const objective = game._matchObjective;
@@ -35,7 +61,7 @@ export class ObjectiveController {
     game.objectiveState = createRound
       ? { objective, scores: [], leaderId: null, winnerId: null, ...EXTRA_STATE_BY_OBJECTIVE[objective] } : null;
     this.zone.stamp();
-    game._ruleRound.excludedRules = new Set(objective === 'gungame' ? GUN_GAME_EXCLUDED_RULES : []);
+    game._ruleRound.excludedRules = new Set(['gungame', 'bizarre'].includes(objective) ? GUN_GAME_EXCLUDED_RULES : []);
     game.ui.setChaosWeaponRestriction(this.limitsWeapons || Boolean(game._chaosEffects.forcedWeapon));
     if (!createRound) return;
     game._pendingWeaponChoice = null;
@@ -118,6 +144,11 @@ export class ObjectiveController {
         if (scoreIn(previous, player.id) !== scoreIn(state, player.id)) this.rearm(player);
       }
     }
+    if (this.isBizarre) {
+      for (const player of this.game.players.values()) {
+        if (findKit(previous, player.id)?.life !== findKit(state, player.id)?.life) this.rearm(player);
+      }
+    }
     this.refreshDisplay();
   }
 
@@ -133,10 +164,15 @@ export class ObjectiveController {
   }
 
   allowsWeapon(playerId, weaponId) {
+    if (this.isBizarre) {
+      return Object.values(findKit(this.game.objectiveState, playerId)?.loadout ?? {}).includes(weaponId);
+    }
     return !this.limitsWeapons || weaponId === this.currentWeapon(playerId);
   }
 
   equip(player) {
+    const kit = this.isBizarre && findKit(this.game.objectiveState, player.id);
+    if (kit) equipBizarreKit(this.game, player, kit);
     if (!this.limitsWeapons) return;
     const { game } = this;
     const weaponId = this.currentWeapon(player.id);

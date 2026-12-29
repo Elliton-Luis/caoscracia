@@ -172,7 +172,16 @@
                   <strong>Golpe de Estado</strong><small>Sabotadores contra Mesários, por rodadas</small>
                   <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#coup" /></svg>
                 </label>
+                <label class="mode-card">
+                  <input type="radio" name="match-objective" value="bizarre" />
+                  <strong>Só Bizarrice</strong><small>Armas malucas sorteadas a cada vida</small>
+                  <svg class="mode-card-icon" aria-hidden="true"><use href="./menu-icons.svg#bizarre" /></svg>
+                </label>
               </div>
+            </fieldset>
+            <fieldset id="weapon-group-field" class="weapon-group-field">
+              <legend>Armas da sala</legend>
+              <div id="weapon-group-options" class="weapon-group-options"></div>
             </fieldset>
           </section>
 
@@ -427,6 +436,7 @@
             <span class="duration-unit">min</span>
           </div>
         </div>
+        <p id="lobby-weapon-groups" class="room-weapon-groups"></p>
         <p id="lobby-status" class="status-text"></p>
       </div>
       <div class="urna-window-column">
@@ -735,6 +745,7 @@
           <button type="button" class="hub-tab" data-cat="melee">Arma branca</button>
           <button type="button" class="hub-tab" data-cat="utility">Utilitárias (2)</button>
         </div>
+        <p id="hub-weapon-groups" class="room-weapon-groups"></p>
         <div id="hub-weapons-grid" class="hub-grid"></div>
       </div>
       <div class="urna-window-keys">

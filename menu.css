@@ -979,3 +979,90 @@
     shape-rendering: crispEdges;
   }
 }
+
+.weapon-group-field {
+  min-width: 0;
+  border: 0;
+}
+
+.weapon-group-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weapon-group-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 3px 8px;
+  border: 3px solid var(--urna-ink);
+  background: none;
+  color: var(--urna-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+}
+
+.weapon-group-card::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 3px solid currentColor;
+}
+
+.weapon-group-card[aria-pressed='true'] {
+  background: var(--urna-ink);
+  color: var(--urna-screen);
+}
+
+.weapon-group-card[aria-pressed='true']::before {
+  background: var(--urna-vote-mark) center / 10px 10px no-repeat;
+}
+
+.weapon-group-card:disabled {
+  cursor: not-allowed;
+}
+
+.weapon-group-card:focus-visible {
+  outline: 3px dashed var(--urna-ink);
+  outline-offset: 2px;
+}
+
+.room-weapon-groups {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.room-weapon-groups:empty {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .weapon-group-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Sete objetivos e as categorias precisam caber juntos na tela do computador. */
+@media (min-width: 641px) {
+  .objective-options .mode-card small {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+
+  .objective-options .mode-card strong {
+    font-size: 22px;
+  }
+
+  .weapon-group-card {
+    min-height: 30px;
+    padding-block: 1px;
+  }
+}

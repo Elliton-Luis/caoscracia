@@ -590,6 +590,14 @@ button.rule-vote-card.selected:enabled:hover,
   overflow-y: auto;
 }
 
+.hub-group-title {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  padding-bottom: 2px;
+  border-bottom: 3px solid var(--urna-ink);
+  font: 22px/1 var(--urna-pixel-font);
+}
+
 .hub-card {
   display: flex;
   flex-direction: column;

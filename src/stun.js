@@ -7,9 +7,14 @@ export function isStunned(player, nowMs) {
   return (player?.oddStatus?.stun ?? 0) > nowMs;
 }
 
+// Atordoado ou sapo: não usa utilitária nem aparelho.
+export function handsBusy(player, nowMs) {
+  return isStunned(player, nowMs) || Boolean(player?.oddStatus?.frog);
+}
+
 // O susto também impede os golpes e os tiros, mas não o movimento.
 export function cannotAttack(player, nowMs) {
-  return isStunned(player, nowMs) || (player?.oddStatus?.startle ?? 0) > nowMs;
+  return handsBusy(player, nowMs) || (player?.oddStatus?.startle ?? 0) > nowMs;
 }
 
 export function admitStun(victim, nowMs, durationMs) {

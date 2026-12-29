@@ -337,7 +337,7 @@ test('segunda chance evita uma única morte e Boleto de Sangue não aplica dano 
 });
 
 test('munição infinita permite disparar sem consumir munição nem recarregar', () => {
-  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.infiniteAmmo).map((weapon) => weapon.id), ['chaos_laser']);
+  assert.deepEqual(WEAPON_LIST.filter((weapon) => weapon.infiniteAmmo).map((weapon) => weapon.id), ['vacuum_gun', 'chaos_laser']);
   for (const cfg of WEAPON_LIST.filter((weapon) => !weapon.melee)) {
     const weapon = new Weapon(cfg);
     weapon.ammo = 0;

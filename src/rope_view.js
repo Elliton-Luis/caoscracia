@@ -1,4 +1,4 @@
-// Cordas do Arpão e do Gancho na tela. Só desenho: quem puxa é harpoon.js.
+// Cordas na tela: Arpão, Gancho, Corda Elástica e a mola da Luva. Só desenho: quem puxa é a regra de cada arma.
 import * as THREE from 'three';
 import { seesBody } from './harpoon.js';
 
@@ -26,7 +26,7 @@ export class Ropes {
     const pellet = pellets[0];
     if (!config.rope || !pellet) return;
     const hooked = config.hook && pellet.hitNormal && !pellet.hitPlayerId;
-    this._add({ shooterId, weaponId: config.id, point: { ...pellet.hitPoint },
+    this._add({ shooterId, weaponId: config.id, point: { ...pellet.hitPoint }, tipColor: config.ropeTip,
       kind: hooked ? 'hook' : 'miss', duration: hooked ? HOOK_SPEED_SECONDS : MISS_SECONDS });
   }
 
@@ -34,9 +34,23 @@ export class Ropes {
     this._add({ shooterId, weaponId, targetId, kind: 'pull', duration, stopDistance });
   }
 
+  // Corda Elástica: liga dois pontos que andam. Quem tira é a regra da corda.
+  tie(key, from, to) {
+    this.untie(key);
+    this._push({ key, kind: 'tie', from, to, duration: Infinity });
+  }
+
+  untie(key) {
+    this._removeWhere((rope) => rope.key === key);
+  }
+
   _add(rope) {
     // Um alvo só é puxado por uma corda: a nova tira a antiga.
     this._removeWhere((other) => other.shooterId === rope.shooterId || (rope.targetId && other.targetId === rope.targetId));
+    this._push(rope);
+  }
+
+  _push(rope) {
     const mesh = new THREE.Mesh(this.geometry, this.material);
     mesh.visible = false;
     this.game.scene.add(mesh);
@@ -58,12 +72,14 @@ export class Ropes {
     this.list = this.list.filter((rope) => {
       if (!isDone(rope)) return true;
       this.game.scene.remove(rope.mesh);
+      if (rope.tip) this.game.scene.remove(rope.tip);
       return false;
     });
   }
 
   // Devolve false quando a corda não pode mais existir.
   _stretch(rope) {
+    if (rope.kind === 'tie') return this._stretchTie(rope);
     const shooter = this.game.players.get(rope.shooterId);
     if (!shooter?.alive || shooter.weaponId !== rope.weaponId) return false;
     this._placeHand(shooter);
@@ -79,6 +95,30 @@ export class Ropes {
       if (rope.kind === 'miss') _to.lerpVectors(_from, rope.point, Math.sin((rope.age / rope.duration) * Math.PI));
       else if (!this._stillHooked(rope, shooter)) return false;
     }
+    if (rope.tipColor !== undefined) this._placeTip(rope, _to);
+    return this._draw(rope);
+  }
+
+  _stretchTie(rope) {
+    const from = rope.from(), to = rope.to();
+    if (!from || !to) return false;
+    _from.set(from.x, from.y, from.z);
+    _to.set(to.x, to.y, to.z);
+    return this._draw(rope);
+  }
+
+  // O punho da Luva vai na ponta da mola.
+  _placeTip(rope, point) {
+    if (!rope.tip) {
+      this.tipGeometry ??= new THREE.BoxGeometry(0.24, 0.2, 0.24);
+      this.tipMaterial ??= new THREE.MeshBasicMaterial({ color: rope.tipColor });
+      rope.tip = new THREE.Mesh(this.tipGeometry, this.tipMaterial);
+      this.game.scene.add(rope.tip);
+    }
+    rope.tip.position.copy(point);
+  }
+
+  _draw(rope) {
     _along.subVectors(_to, _from);
     rope.mesh.scale.z = _along.length();
     rope.mesh.position.copy(_from).addScaledVector(_along, 0.5);

@@ -29,9 +29,9 @@ export function isClear(game, from, to) {
 }
 
 // Faca e disco não são foguete: o disco some se o dono troca de arma.
-const isRocket = (rocket) => Boolean(rocket) && !rocket.knife && !rocket.disc;
-const isLoose = (grenade) => Boolean(grenade) && !isCarried(grenade);
-const isMoving = (item) => Boolean(item && PLACED_TYPES[item.itemType].moves);
+export const isRocket = (rocket) => Boolean(rocket) && !rocket.knife && !rocket.disc;
+export const isLoose = (grenade) => Boolean(grenade) && !isCarried(grenade);
+export const isMoving = (item) => Boolean(item && PLACED_TYPES[item.itemType].moves);
 
 // No host: manda a nova velocidade e o novo dono para todas as máquinas.
 export function deflect(game, shooter, group, thing, direction) {

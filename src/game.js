@@ -38,15 +38,18 @@ import { applyBeamDeflect, deflectPulse } from './chaos_laser_deflect.js';
 import { LaserBeams } from './chaos_laser_view.js';
 import { ChargeHum } from './charge_hum.js';
 import { armBoomerang, clearBoomerangs, isBoomerangAway, stepBoomerangs, throwBoomerang } from './boomerang.js';
+import { describeRoomWeapons, ignoresWeaponGroups, listHiddenWeapons, normalizeWeaponGroups } from './weapon_groups.js';
 import {
   absorbsShot, applyShieldHit, armShieldCharge, canStopShot, clearShieldCharges, damageShield, shotSource,
   startShieldCharge, stepRiotShield,
 } from './riot_shield.js';
-import { applyShrink, bodyPhysics, bodyScaleOf, shrinkSnapshot, shrunkDamage, stepShrink } from './shrink.js';
+import { applyFrog, applyShrink, bodyPhysics, bodyScaleOf, shrinkSnapshot, shrunkDamage, stepShrink } from './shrink.js';
 import { admitHarpoonShot, releasePulls, startHarpoonPull, startHookPull, stepPulls } from './harpoon.js';
 import { Ropes } from './rope_view.js';
 import { admitPiercingShot, pierceThinWall } from './wall_pierce.js';
-import { admitStun, applyStun, cannotAttack, freezeInput, isStunned, sparkStunnedPlayers } from './stun.js';
+import { admitStun, applyStun, cannotAttack, freezeInput, handsBusy, isStunned, sparkStunnedPlayers } from './stun.js';
+import { applyFightEffect, applyFightInput, clearFightWeapons, handleFightRequest, resolveFightShot, showFightHud,
+  stepFightWeapons, useFightAltFire, useFightTrigger } from './fight_effects.js';
 import {
   applyUtilityPushes, collectBlastReactions, collectForceReactions, collectShotReactions,
   computeGravityPull, computeImpulsePush, computeWindPush, resolveReactions,
@@ -199,6 +202,9 @@ export class Game {
     this.coupState = null;
     this._chaosIntervalSeconds = DEFAULT_CHAOS_INTERVAL_SECONDS;
     this._bannedWeapons = new Set();
+    // Categorias da sala: separadas do banimento, valem em todas as partidas dela.
+    this._weaponGroups = normalizeWeaponGroups();
+    this._hiddenWeapons = new Set();
     this.weapon = new Weapon(WEAPONS[MATCH.DEFAULT_LOADOUT.primary]);
 
     // Configurações persistentes do usuário
@@ -517,6 +523,7 @@ export class Game {
       if (!this.localPlayer?.alive || this.weapon.reloading) return;
       // Com o raio, o botão de mirar solta a rajada.
       if (this.weapon.config.laser) return tryLaserBlast(this);
+      if (this.weapon.config.altFire) return useFightAltFire(this, this.weapon.config);
       if (this.weapon.config.isCloak) {
         const invisRem = Math.max(0, ((this.localPlayer.cloakUntil || 0) - this._gameTimeMs) / 1000);
         const cdRem = Math.max(0, (this._cloakReadyAt - this._gameTimeMs) / 1000);
@@ -733,6 +740,7 @@ export class Game {
     this.ropes.clear();
     releasePulls(this.players);
     clearBoomerangs(this);
+    clearFightWeapons(this);
     clearShieldCharges(this);
     if (this.world) {
       this.placed.clear();
@@ -762,6 +770,7 @@ export class Game {
     this.laserBeams.clear();
     forgetAllShoves(this);
     clearBoomerangs(this);
+    clearFightWeapons(this);
     clearShieldCharges(this);
     this.world?.dispose?.();
     this.world = null;
@@ -835,6 +844,7 @@ export class Game {
       this._matchObjective = normalizeMatchObjective(roomMode, objective);
       this._hostId = peerId;
       this.teams.create(this._matchObjective, teamChoice);
+      this._weaponGroups = normalizeWeaponGroups(this.ui.getWeaponGroups?.());
       this.teams.join(peerId);
       this._roomCode = roomCode;
       this._nextSpawnSlot = 1;
@@ -880,6 +890,7 @@ export class Game {
       // O modo é do host: fica vazio até a primeira mensagem dele.
       this._roomMode = null;
       this._matchObjective = 'deathmatch';
+      this._weaponGroups = normalizeWeaponGroups();
       this.teams.clear();
       this._roomCode = roomCode;
       this._lobbyPhase = 'waiting';
@@ -931,6 +942,7 @@ export class Game {
       type: MSG.LOBBY_STATE,
       roomMode: this._roomMode,
       objective: this._matchObjective,
+      weaponGroups: this._weaponGroups,
       teams: this.teamState ?? null,
       hostId: this._hostId,
       phase: this._lobbyPhase,
@@ -948,6 +960,7 @@ export class Game {
   }
 
   _showLobbyPlayers() {
+    this._refreshRoomWeapons();
     const localId = this._localPendingInfo?.localId;
     this.ui.updateTeams?.(this.teamState, localId, Boolean(this.inMatch));
     this.ui.updateLobbyPlayers(this._lobbyPlayers.values(), localId, this._hostId);
@@ -1077,6 +1090,8 @@ export class Game {
       this.loadout.primary = weaponId;
     }
     this.activeLoadoutSlot = 'primary';
+    this._refreshRoomWeapons();
+    for (const slot of Object.keys(this.loadout)) this.loadout[slot] = this._replaceBannedWeapon(this.loadout[slot]);
 
     const chosenWeapon = WEAPONS[this.loadout.primary];
     this.weapon.setWeapon(chosenWeapon, true);
@@ -1378,6 +1393,7 @@ export class Game {
       roomMode: this._roomMode, teams: this.teamState ?? null };
     this._applyMapChange(targetMapId, wasRandom, this._matchDurationMin);
     this.net.broadcastEvent(msg);
+    this.objective.publishKits();
     this._hostStartRuleVote();
   }
 
@@ -1389,6 +1405,7 @@ export class Game {
       roomMode: this._roomMode,
       teams: this.teamState ?? null,
       objective: this._matchObjective,
+      weaponGroups: this._weaponGroups,
       mapId,
       wasRandom,
       matchMinutes: this._matchDurationMin,
@@ -1397,6 +1414,7 @@ export class Game {
     this._previousMapId = null;
     this._startMatchFromLobby(mapId, wasRandom, players, this._matchDurationMin);
     this.net.broadcastEvent(startMsg);
+    this.objective.publishKits();
     this._hostStartRuleVote();
   }
 
@@ -1418,6 +1436,7 @@ export class Game {
     this.placed.clear();
     this._loadMap(mapId);
     clearBoomerangs(this);
+    clearFightWeapons(this);
     clearShieldCharges(this);
     this._resetFlagRound();
     this.objective.start();
@@ -1474,7 +1493,7 @@ export class Game {
 
   _canSwitchLocalWeapon(changeLoadout = true, allowWhenDead = false) {
     return this.inMatch && this.localPlayer && (allowWhenDead || this.localPlayer.alive) && !this._ruleVoteOpen &&
-      !(changeLoadout && (this.objective.limitsWeapons || this.coup.blocksLoadout)) &&
+      !(changeLoadout && (this.objective.locksLoadout || this.coup.blocksLoadout)) &&
       !this._chaosEffects.forcedWeapon && !this._pendingWeaponChoice &&
       (this._isTestMode || this.coup.active || !changeLoadout || this._gameTimeMs >= this.localPlayer.weaponSwitchReadyAt);
   }
@@ -1519,7 +1538,7 @@ export class Game {
     if (!gunGame && nextLoadout && typeof nextLoadout === 'object') {
       for (const cat of ['primary', 'secondary', 'melee']) {
         const pick = nextLoadout[cat];
-        if (pick && WEAPON_CATEGORIES[cat]?.includes(pick) && this._allowsChaosWeapon(pick) && mergedLoadout[cat] !== pick) {
+        if (pick && WEAPON_CATEGORIES[cat]?.includes(pick) && this._allowsChaosWeapon(pick, playerId) && mergedLoadout[cat] !== pick) {
           mergedLoadout[cat] = pick;
           changeLoadout = true;
         }
@@ -1582,8 +1601,9 @@ export class Game {
     if (this._pendingWeaponChoice && performance.now() >= this._pendingWeaponChoice.deadline) this._pendingWeaponChoice = null;
     const remaining = Math.max(0, (this.localPlayer?.weaponSwitchReadyAt ?? 0) - this._gameTimeMs);
     const gunGame = this.objective.limitsWeapons;
-    this.ui.updateWeaponSwitch(remaining, gunGame || Boolean(this._chaosEffects.forcedWeapon),
-      gunGame ? 'Gun Game: só a arma atual' : undefined);
+    const lockedLabel = gunGame ? 'Gun Game: só a arma atual' : 'Armas sorteadas a cada vida';
+    this.ui.updateWeaponSwitch(remaining, this.objective.locksLoadout || Boolean(this._chaosEffects.forcedWeapon),
+      this.objective.locksLoadout ? lockedLabel : undefined);
   }
 
   _hostEndMatch() {
@@ -1697,9 +1717,9 @@ export class Game {
         name: p.name,
         skinId: p.skinId,
         appearance: p.appearance,
-        // A arma da mão pode ser a do Gun Game ou de uma regra: vale a escolhida.
-        weaponId: p.loadout?.primary || p.weaponId,
-        loadout: { ...p.loadout },
+        // A arma da mão pode ser a do Gun Game, de uma regra ou de um sorteio: vale a escolhida.
+        weaponId: (p.ownLoadout ?? p.loadout)?.primary || p.weaponId,
+        loadout: { ...(p.ownLoadout ?? p.loadout) },
         spawnIndex: slot++,
       });
     }
@@ -1998,7 +2018,7 @@ export class Game {
     } else if (player.weaponBeforeChaos) {
       player.setWeaponModel(this._replaceBannedWeapon(player.weaponBeforeChaos));
       player.weaponBeforeChaos = null;
-    } else if (this._bannedWeapons.has(player.weaponId)) {
+    } else if (this._isWeaponOff(player.weaponId)) {
       player.setWeaponModel(this._replaceBannedWeapon(player.weaponId));
     }
   }
@@ -2025,13 +2045,25 @@ export class Game {
   }
 
   _replaceBannedWeapon(weaponId) {
-    if (!this._bannedWeapons.has(weaponId)) return weaponId;
+    if (!this._isWeaponOff(weaponId)) return weaponId;
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
-    return [MATCH.DEFAULT_LOADOUT[category], ...WEAPON_CATEGORIES[category]].find((id) => !this._bannedWeapons.has(id));
+    return [MATCH.DEFAULT_LOADOUT[category], ...WEAPON_CATEGORIES[category]].find((id) => !this._isWeaponOff(id) && !WEAPONS[id].secret);
+  }
+
+  _isWeaponOff(weaponId) {
+    return Boolean(this._bannedWeapons?.has(weaponId) || this._hiddenWeapons?.has(weaponId));
+  }
+
+  _refreshRoomWeapons() {
+    const showsEverything = this._isTestMode || ignoresWeaponGroups(this._matchObjective);
+    this._hiddenWeapons = showsEverything ? new Set() : listHiddenWeapons(this._weaponGroups);
+    this._ruleRound.hiddenWeapons = this._hiddenWeapons;
+    this.ui.showRoomWeapons?.(this._hiddenWeapons,
+      this._isTestMode ? '' : describeRoomWeapons(this._matchObjective, this._weaponGroups));
   }
 
   _allowsChaosWeapon(weaponId, playerId = this.localPlayer?.id) {
-    return !this._bannedWeapons.has(weaponId) && (!this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId) &&
+    return !this._isWeaponOff(weaponId) && (!this._chaosEffects.forcedWeapon || this._chaosEffects.forcedWeapon === weaponId) &&
       this.objective.allowsWeapon(playerId, weaponId);
   }
 
@@ -2087,10 +2119,11 @@ export class Game {
       isLocal: false,
       skinId,
       appearance,
-      weaponId,
+      weaponId: this._replaceBannedWeapon(weaponId),
       spawnIndex,
     });
     remote.loadout = { ...MATCH.DEFAULT_LOADOUT, ...loadout };
+    for (const slot of Object.keys(remote.loadout)) remote.loadout[slot] = this._replaceBannedWeapon(remote.loadout[slot]);
     const category = Object.keys(WEAPON_CATEGORIES).find((key) => WEAPON_CATEGORIES[key].includes(weaponId));
     if (!loadout && category) remote.loadout[category] = weaponId;
     const initialSpawn = this.world.getRandomSpawnPoint(this.players.values(), id);
@@ -2268,6 +2301,7 @@ export class Game {
           type: MSG.WELCOME,
           roomMode: this._roomMode,
           objective: this._matchObjective,
+          weaponGroups: this._weaponGroups,
           teams: this.teamState ?? null,
           flag: this.flagState,
           objectiveState: this.objective.zone.welcomeState(),
@@ -2314,6 +2348,7 @@ export class Game {
         if (this.isHost) return;
         this._applyRoomMode(msg.roomMode);
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
+        this._weaponGroups = normalizeWeaponGroups(msg.weaponGroups);
         this.teams.apply(msg.teams);
         this._hostId = msg.hostId;
         this._lobbyPhase = msg.phase || 'waiting';
@@ -2376,6 +2411,7 @@ export class Game {
         // "Mesmo mapa": a partida anterior ainda está montada.
         if (this.inMatch && this._matchEnded) this._tearDownEndedMatch();
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
+        this._weaponGroups = normalizeWeaponGroups(msg.weaponGroups);
         this.teams.apply(msg.teams);
         this._startMatchFromLobby(msg.mapId, Boolean(msg.wasRandom), msg.players, msg.matchMinutes);
         break;
@@ -2433,6 +2469,7 @@ export class Game {
         this._applyRoomMode(msg.roomMode);
         this.teams.apply(msg.teams);
         this._matchObjective = normalizeMatchObjective(this._roomMode, msg.objective);
+        this._weaponGroups = normalizeWeaponGroups(msg.weaponGroups);
         if (msg.matchMinutes != null) {
           this._matchDurationMin = Math.max(1, Math.min(60, Math.round(Number(msg.matchMinutes) || 5)));
         }
@@ -2467,6 +2504,7 @@ export class Game {
           remote.umbrellaOpen = remote.alive && remote.weaponId === 'spring_umbrella' && Boolean(pData.umbrellaOpen);
           remote.warpId = pData.warpId ?? null;
           if (pData.shrinkMs) applyShrink(this, remote, pData.shrinkMs);
+          if (pData.frogMs) applyFrog(this, remote, pData.frogMs);
           remote.syncVisuals();
           this.interpolator.pushSnapshot(remote.id, pData, performance.now());
         }
@@ -3238,6 +3276,7 @@ export class Game {
       }
       return;
     }
+    if (kind?.startsWith('fight_')) return applyFightEffect(this, effect);
     if (kind === 'roulette') {
       if (targetId !== this.localPlayer?.id) return;
       this.ui.showRouletteNotice(bullet);
@@ -3363,6 +3402,7 @@ export class Game {
     if (weaponCfg.hitEffect === 'harpoon') pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
     // As quicadas do raio são conferidas antes de qualquer efeito.
     if (weaponCfg.laser) pellets = admitLaserPellets(this, shooterId, weaponCfg, pellets);
+    if (weaponCfg.fight) pellets = resolveFightShot(this, shooterId, weaponCfg, pellets);
     // Se uma bala acertou um míssil/RPG no ar, explode o míssil imediatamente!
     for (const p of weaponCfg.laser ? [] : pellets) {
       if (p.hitRocketId) {
@@ -3560,9 +3600,10 @@ export class Game {
     }
     // Do convidado, o host só aceita a rajada do raio e a Camuflagem, e só para quem enviou.
     if (msg.kind === 'beam_blast_request') return hostLaserBlast(this, peerId, msg.direction);
+    if (msg.kind?.startsWith('fight_')) return handleFightRequest(this, peerId, msg);
     if (msg.kind !== 'cloak') return;
     const player = this.players.get(peerId);
-    if (!player?.alive || isStunned(player, this._gameTimeMs) || player.weaponId !== 'cloak_device' || this._gameTimeMs < (player.cloakReadyAt ?? 0)) return;
+    if (!player?.alive || handsBusy(player, this._gameTimeMs) || player.weaponId !== 'cloak_device' || this._gameTimeMs < (player.cloakReadyAt ?? 0)) return;
     const { cloakCooldown, cloakDuration } = WEAPONS.cloak_device;
     player.cloakReadyAt = this._gameTimeMs + cloakCooldown * 1000;
     this._emitOddWeaponEffect({ kind: 'cloak', targetId: peerId, weaponId: 'cloak_device', durationMs: cloakDuration * 1000 });
@@ -3966,7 +4007,7 @@ export class Game {
       if (this._chaosEffects.randomWeaponOnKill && !this._chaosEffects.forcedWeapon && this.localPlayer?.alive) {
         const pool = WEAPON_LIST
           .map((w) => w.id)
-          .filter((id) => id !== this.weapon.config.id && !WEAPONS[id].secret && !this._bannedWeapons.has(id));
+          .filter((id) => id !== this.weapon.config.id && !WEAPONS[id].secret && !this._isWeaponOff(id));
         if (pool.length > 0) {
           const nextId = pool[Math.floor(Math.random() * pool.length)];
           this._switchLocalWeapon(nextId);
@@ -4318,6 +4359,7 @@ export class Game {
     stepShrink(this);
     stepRiotShield(this);
     stepBoomerangs(this, dt);
+    stepFightWeapons(this, dt);
     // Na luz vermelha da Batatinha o jogador precisa conseguir parar: sem gelo, vento ou puxão.
     const redLight = this.party?.state?.light?.phase === 'red';
     const lovePull = this._chaosEffects.loveMagnet && !redLight;
@@ -4385,6 +4427,7 @@ export class Game {
       adjustChaosMovement(moveInput, this._chaosEffects, this._gameTimeMs);
       if (lovePull) Object.assign(moveInput, getLovePull(local, this.players.values(), this.world.getColliders()));
       if (isStunned(local, this._gameTimeMs)) freezeInput(moveInput);
+      applyFightInput(this, local, moveInput, dt);
       this._stepGravityPull(local, dt);
 
       // Assim que o jogador anda pela primeira vez após nascer, a proteção cai para 2s (e quebra com 1 dano)
@@ -4555,7 +4598,7 @@ export class Game {
           infinite: this.weapon.hasInfiniteAmmo,
         } : null;
         this.ui.updateMeleeHud(rem, sk?.cooldown || 1, battery);
-      } else {
+      } else if (!showFightHud(this, this.weapon.config)) {
         const reloadProgress = this.weapon.reloading
           ? 1 - this.weapon.reloadTimer / this.weapon.reloadDuration
           : 0;
@@ -4604,6 +4647,7 @@ export class Game {
                 this.party.speedFactor(player.id),
             }) ?? { moveX: 0, moveZ: 0 };
             if (isStunned(player, this._gameTimeMs)) freezeInput(input);
+            applyFightInput(this, player, input, dt);
             if (lovePull && player.practiceBot) {
               Object.assign(input, getLovePull(player, this.players.values(), this.world.getColliders()));
             }
@@ -4652,6 +4696,7 @@ export class Game {
               playerId: player.id,
               spawn,
             };
+            this.objective.renewKit(player.id);
             this._applyRespawnEvent(respawnEvent);
             if (player.isDummy) {
               player.spawnProtectionTimer = 0;
@@ -4779,7 +4824,7 @@ export class Game {
     if (this._chaosEffects.forcedWeapon || this.objective.limitsWeapons || this.coup.blocksActions) return;
     const cfg = GRENADES[grenadeId];
     const local = this.localPlayer;
-    if (!cfg || !local?.alive || isStunned(local, this._gameTimeMs)) return;
+    if (!cfg || !local?.alive || handsBusy(local, this._gameTimeMs)) return;
     if (pressDetonator(this.placed, grenadeId)) return;
 
     const infinite = this._chaosEffects.infiniteAmmo;
@@ -4835,8 +4880,9 @@ export class Game {
     if (cfg.placed && this.placed.has(msg.id)) return;
     const isFiniteVector = (v) => [v?.x, v?.y, v?.z].every(Number.isFinite);
     if (!isFiniteVector(msg.origin) || !isFiniteVector(msg.velocity)) return;
-    if (this.isHost && (!this.players.get(shooterId)?.alive || isStunned(this.players.get(shooterId), this._gameTimeMs))) return;
+    if (this.isHost && (!this.players.get(shooterId)?.alive || handsBusy(this.players.get(shooterId), this._gameTimeMs))) return;
     if (this.isHost && this.objective.limitsWeapons && cfg.id !== 'mgl') return;
+    if (this.isHost && cfg.id !== 'mgl' && !this.objective.allowsUtility(shooterId, cfg.id)) return;
     if (cfg.id === 'mgl' && (!this._allowsChaosWeapon('grenade_launcher', shooterId) ||
       (this.isHost && this.players.get(shooterId)?.weaponId !== 'grenade_launcher'))) return;
     if (cfg.id !== 'mgl') {
@@ -5942,6 +5988,7 @@ export class Game {
     // Disparar encerra imediatamente a proteção de respawn
     local.spawnProtectionTimer = 0;
     this._markChaosShooter(local);
+    if (useFightTrigger(this, cfg)) return;
 
     this.audio.playShoot(true, cfg.soundProfile);
     if (cfg.isThrowingKnife) local.triggerMeleeSwing('throw', false);
@@ -6141,6 +6188,7 @@ export class Game {
   }
 
   _drawWeaponTracer(from, pellet, cfg) {
+    if (cfg.noTracer) return;
     let start = from;
     const bounceLimit = getRicochetLimit(cfg, this._chaosEffects);
     if (bounceLimit && Array.isArray(pellet.bouncePoints)) {

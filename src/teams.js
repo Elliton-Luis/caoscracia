@@ -12,7 +12,7 @@ export const TEAM_COLORS = [
 ];
 export const DEFAULT_TEAM_COLOR = 'blue';
 export const TEAM_SIZES = [2, 3, 4];
-export const TEAM_OBJECTIVES = ['deathmatch', 'ctf', 'zone', 'coup'];
+export const TEAM_OBJECTIVES = ['deathmatch', 'ctf', 'zone', 'coup', 'bizarre'];
 // Objetivos que só existem com times: sem tamanho válido, vale o menor.
 export const TEAM_ONLY_OBJECTIVES = ['coup'];
 

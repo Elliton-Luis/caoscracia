@@ -69,7 +69,7 @@ export function seesVictim(game, eye, victim) {
 }
 
 // Do olho do atirador até o ponto atingido, trazido para dentro do corpo: um ponto forjado não vira o empurrão.
-function beamDirection(eye, hitPoint, victim) {
+export function beamDirection(eye, hitPoint, victim) {
   const { RADIUS, HEIGHT } = bodyPhysics(PLAYER, victim);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const x = clamp(hitPoint.x, victim.x - RADIUS, victim.x + RADIUS) - eye.x;

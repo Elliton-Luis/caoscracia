@@ -9,9 +9,10 @@ export const MATCH_OBJECTIVES = {
   leader_hunt: { label: 'Caça ao Líder', scoreLabel: 'Pontos' },
   zone: { label: 'Zona Móvel', scoreLabel: 'Pontos' },
   coup: { label: 'Golpe de Estado', scoreLabel: '' },
+  bizarre: { label: 'Só Bizarrice', scoreLabel: '' },
 };
 
-const EVERY_ROOM_OBJECTIVES = new Set(['gungame', 'leader_hunt', 'zone', 'coup']);
+const EVERY_ROOM_OBJECTIVES = new Set(['gungame', 'leader_hunt', 'zone', 'coup', 'bizarre']);
 
 export function normalizeMatchObjective(roomMode, objective) {
   if (EVERY_ROOM_OBJECTIVES.has(objective)) return objective;
@@ -21,7 +22,7 @@ export function normalizeMatchObjective(roomMode, objective) {
 export function rankMatchPlayers(entries, objective) {
   let key = null;
   if (objective === 'ctf') key = 'flagPoints';
-  else if (EVERY_ROOM_OBJECTIVES.has(objective)) key = 'objectiveScore';
+  else if (EVERY_ROOM_OBJECTIVES.has(objective) && objective !== 'bizarre') key = 'objectiveScore';
   return [...entries].sort((a, b) =>
     (key ? (b[key] ?? 0) - (a[key] ?? 0) : 0) ||
     b.kills - a.kills || b.damageDealt - a.damageDealt || a.deaths - b.deaths);
@@ -52,6 +53,7 @@ function describeZoneStatus(state, players, localId, score, teamState) {
 export function describeObjectiveStatus(state, players, localId, teamState = null) {
   const scores = new Map(state.scores);
   const score = scores.get(localId) ?? 0;
+  if (state.objective === 'bizarre') return '🎲 Armas sorteadas a cada vida';
   if (state.objective === 'zone') return describeZoneStatus(state, players, localId, score, teamState);
   if (state.objective === 'gungame') {
     const position = Math.min(score + 1, GUN_GAME_WEAPONS.length);
