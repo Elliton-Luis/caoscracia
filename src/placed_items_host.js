@@ -1,6 +1,7 @@
 // Regras do host a cada passo: duração, Mina de Sapo e Muro à espera de lugar.
 import { advanceRouteSearch, stepChicken } from './chicken.js';
 import { PLAYER } from './config.js';
+import { landCow } from './cow_drop.js';
 import { MSG } from './network/protocol.js';
 import { hasLineOfSight } from './physics.js';
 import { bodyTouchesBox, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
@@ -49,6 +50,8 @@ function stepItem(placed, item, dt) {
     if (item.triggerLeft > 0) return;
     placed.remove(item.id);
     explodeItem(placed, item, item.ownerId, { x: item.x, y: item.y + 1, z: item.z });
+  } else if (item.itemType === 'cow_fall' && item.age >= PLACED_TYPES.cow_fall.lifetime) {
+    landCow(placed, item);
   } else if (item.age >= PLACED_TYPES[item.itemType].lifetime) {
     placed.remove(item.id);
   } else if (item.itemType === 'frog_mine' && item.age >= MINE_ARM_SECONDS && findMineTarget(placed.game, item)) {

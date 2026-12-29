@@ -1,5 +1,6 @@
 // Host: tiros, golpes, projéteis e explosões sobre os objetos colocados, e a explosão da Mina e da C4.
 import { GRENADES } from './config.js';
+import { mooOnShot } from './cow_drop.js';
 import { isDecoyProtected, markDecoyAttacker } from './decoy.js';
 import { creditDamage } from './lottery_shot.js';
 import { MSG } from './network/protocol.js';
@@ -28,6 +29,7 @@ export function hurtItem(placed, item, damage, attackerId, isHit = false) {
   }
   const wasCracked = item.health < full / 2;
   item.health -= amount;
+  if (isHit && item.itemType === 'cow_drop' && item.health > 0) mooOnShot(placed, item);
   if (item.health <= 0) {
     placed.remove(item.id, !blast);
     if (blast) explodeItem(placed, item, attackerId ?? item.ownerId, { x: item.x, y: item.y, z: item.z });

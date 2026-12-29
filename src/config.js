@@ -1458,7 +1458,7 @@ export const EFFECTS = {
 
 // Utilitários arremessáveis (o jogador escolhe 2 para usar nas teclas [Q] e [Z]):
 export const UTILITY_IDS = ['frag', 'flash', 'recursion', 'molotov', 'smoke', 'impulse', 'heal', 'vortex',
-  'frog_mine', 'c4', 'instant_wall', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb'];
+  'frog_mine', 'c4', 'instant_wall', 'trampoline', 'decoy', 'sticky_grenade', 'bubble', 'chicken_bomb', 'cow_drop'];
 export const DEFAULT_UTILITIES = ['frag', 'flash'];
 
 export const GRENADES = {
@@ -1665,6 +1665,17 @@ export const GRENADES = {
     fuse: 4,
     throwSpeed: 13,
     color: 0xfafafa,
+  },
+  cow_drop: {
+    id: 'cow_drop',
+    name: 'Vaca de Paraquedas',
+    icon: '🐄',
+    summary: 'A vaca cai do céu no marcador e vira proteção por 20s · 35s recarga',
+    placed: true,
+    cooldown: 35,
+    fuse: 4,
+    throwSpeed: 13,
+    color: 0xf4f1ea,
   },
   // Granada lançada pelo Lança-Granadas MGL (parábola mais forte, dano cheio só no epicentro)
   mgl: {

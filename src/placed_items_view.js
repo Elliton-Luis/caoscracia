@@ -1,6 +1,7 @@
 // Modelos dos objetos colocados: uma malha por objeto, com geometria e material no cache do mundo.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { cowParts } from './cow_model.js';
 import { attachLiveView, detachLiveView, isLiveItem } from './live_item_view.js';
 import { boxCenter, PLACED_TYPES, placedBox } from './placed_item_shapes.js';
 
@@ -68,6 +69,7 @@ function trampolineParts() {
 const MODELS = {
   frog_mine: () => frogParts(), c4: () => c4Parts(), instant_wall: () => wallParts(false),
   instant_wall_cracked: () => wallParts(true), trampoline: () => trampolineParts(),
+  cow_drop: () => cowParts(), cow_drop_cracked: () => cowParts(true),
 };
 
 export function buildGeometry(parts) {

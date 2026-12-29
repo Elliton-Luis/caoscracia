@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { BUBBLE_RADIUS } from './bubble_shell.js';
 import { MATCH } from './config.js';
+import { animateCowFall, buildCowFall } from './cow_model.js';
 import { hasLineOfSight } from './physics.js';
 import { boxCenter, placedBox } from './placed_item_shapes.js';
 import { buildGeometry } from './placed_items_view.js';
 import { Player } from './player.js';
 
 const WILT_SECONDS = 0.7;
-const LIVE_TYPES = new Set(['bubble', 'decoy', 'chicken_bomb']);
+const LIVE_TYPES = new Set(['bubble', 'decoy', 'chicken_bomb', 'cow_fall']);
 
 export const isLiveItem = (item) => LIVE_TYPES.has(item.itemType);
 
@@ -85,15 +86,17 @@ function buildHitTarget(world, item) {
   return { hit, box };
 }
 
+const MESHES = { bubble: buildBubble, chicken_bomb: buildChicken, cow_fall: buildCowFall };
+
 export function attachLiveView(world, item, game) {
   const body = item.itemType === 'decoy' ? buildDecoy(item, game) : null;
-  const mesh = body?.meshGroup ?? (item.itemType === 'bubble' ? buildBubble(world) : buildChicken(world));
+  const mesh = body?.meshGroup ?? MESHES[item.itemType](world, item, game);
   mesh.position.set(item.x, item.y, item.z);
   mesh.rotation.y = item.yaw;
   world.scene.add(mesh);
   item.view = { mesh, body };
   if (item.itemType === 'bubble') world.addBubble(item.id, { x: item.x, y: item.y, z: item.z });
-  else Object.assign(item.view, buildHitTarget(world, item));
+  else if (item.itemType !== 'cow_fall') Object.assign(item.view, buildHitTarget(world, item));
 }
 
 function disposeView(world, { mesh, body }) {
@@ -147,6 +150,7 @@ export function stepLiveViews(placed, dt) {
     // A idade do convidado serve só para a animação.
     if (!game.isHost) item.age += dt;
     if (item.itemType === 'decoy') swayDecoy(game, item);
+    if (item.itemType === 'cow_fall') animateCowFall(game, item);
     if (item.itemType !== 'chicken_bomb') continue;
     const running = Math.abs(Math.sin(item.age * 16));
     item.view.mesh.position.set(item.x, item.y + running * 0.09, item.z);

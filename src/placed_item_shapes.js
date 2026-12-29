@@ -7,6 +7,9 @@ export const PLACED_TYPES = {
   decoy: { health: 60, lifetime: 15, limit: 1, half: 0.32, height: 1.8 },
   // Sem vida: a Bolha não é alvo, só para o que cruza a casca.
   bubble: { lifetime: 5, limit: 1, half: 0, height: 0 },
+  cow_drop: { health: 250, lifetime: 20, limit: 1, width: 2.2, height: 1.35, thickness: 1.1, solid: true },
+  // A vaca no ar e o círculo: sem vida, não é alvo nem sólido.
+  cow_fall: { lifetime: 2.5, limit: 1, half: 0, height: 0 },
   chicken_bomb: { health: 25, lifetime: 8, limit: 1, half: 0.32, height: 0.75, blast: { damage: 75, radius: 3.5 }, moves: true },
 };
 

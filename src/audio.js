@@ -465,6 +465,34 @@ export class AudioEngine {
     });
   }
 
+  playCowMoo(sourcePos = null) {
+    if (!this.sfxEnabled) return;
+    if (sourcePos) {
+      this._withSpatial(sourcePos, 6, 70, () => this.playCowMoo(null));
+      return;
+    }
+    const ctx = this._ensureContext();
+    if (!ctx) return;
+    const start = ctx.currentTime;
+    const oscillator = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(110, start);
+    oscillator.frequency.linearRampToValueAtTime(150, start + 0.2);
+    oscillator.frequency.linearRampToValueAtTime(95, start + 0.8);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(650, start);
+    gain.gain.setValueAtTime(0.001, start);
+    gain.gain.linearRampToValueAtTime(0.32 * this.masterVolume * this._spatialGain, start + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.85);
+    oscillator.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.9);
+  }
+
   playBounce(sourcePos = null) {
     if (!this.sfxEnabled) return;
     if (sourcePos) {
