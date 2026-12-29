@@ -289,7 +289,7 @@ const NEW_SUMMARIES = {
   burst_pistol: 'Dispara rajada rápida de 3 tiros por clique · 3×20 de dano',
   flare_pistol: 'Dispara sinalizador que dá 39 de dano direto e cria chama no chão',
   plasma_pistol: 'Raio perfurante de 31 de dano que ainda salta para 1 alvo próximo (+15)',
-  flash_pistol: 'Acertou um rival? Deixa ele cego por 3s (só se acertar!) · 12 dano',
+  flash_pistol: 'O tiro explode em luz e cega em volta · Acerto direto cega por 3s, mais que de perto · 12 dano',
   levitate_pistol: 'Acertou um rival? Faz ele levitar lentamente para cima por 5s · 11 dano',
 };
 

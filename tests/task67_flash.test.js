@@ -104,7 +104,7 @@ for (const [role, id] of ROLES) {
     ['o protegido do respawn', (game) => setAll(game, game.targetId, { spawnProtectionTimer: 30, hasMovedSinceSpawn: false })],
     ['o rival na Bolha', (game) => { putItem(game, 'bubble', 0, -6); game.frames(10); }],
     ['o rival com o Escudo de frente', shielded],
-    ['quem não foi atingido', (game) => game.put(game.targetId, 8, -6)],
+    ['quem está longe de onde o tiro explode (task 72)', (game) => game.put(game.targetId, 8, -6)],
   ]) {
     // Controle: o "comp. 5", o mesmo tiro sem o impedimento.
     test(`T-67 comp. 8: o tiro do ${role} não cega ${name}`, async (t) => {

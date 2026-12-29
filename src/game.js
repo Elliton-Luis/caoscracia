@@ -21,6 +21,7 @@ import { applyNearMiss } from './near_miss.js';
 import { drawGuidedArrow, isPoint } from './arrow_curve.js';
 import { admitCharge, chargedWeapon, limitPelletsToRange } from './charge_shot.js';
 import { isCloakedFromView } from './cloak.js';
+import { resolveFlashBurst, showFlashBurst } from './flash_burst.js';
 import { blindByPistol, clearBlind, clearPistolBlind, resetBlind, stepBlind } from './blind.js';
 import { hitsRival, maxFireRateBoost } from './hit_streak.js';
 import { applyLotteryShot, hostFireIncomingLottery, requestLotteryShot, spawnOwnConfetti } from './lottery_effects.js';
@@ -3271,6 +3272,7 @@ export class Game {
   _applyOddWeaponEffect(effect) {
     const { kind, targetId, shooterId, weaponId, impulse, removed, durationMs, curseFrom, bullet, shieldHealth, direction, pinned, speed } = effect;
     if (kind === 'beam_deflect') return applyBeamDeflect(this, effect);
+    if (kind === 'flash_burst') return showFlashBurst(this, effect.point);
     // Quem atirou já desenhou a própria rajada.
     if (kind === 'beam_blast') return shooterId === this.localPlayer?.id ? undefined : showLaserBlast(this, shooterId, direction);
     const color = WEAPONS[weaponId]?.tracerColor ?? WEAPONS[weaponId]?.skill?.color ?? 0xf9a8d4;
@@ -3326,10 +3328,10 @@ export class Game {
     }
     if (kind === 'flash') {
       if (p === this.localPlayer && p.alive) {
-        blindByPistol(this, WEAPONS[weaponId]?.blindDuration ?? 3.0);
+        const longest = WEAPONS[weaponId]?.blindDuration ?? 3.0;
+        blindByPistol(this, Math.min(longest, durationMs > 0 ? durationMs / 1000 : longest));
         this.audio.playFlashbang(1);
       }
-      if (!isCloakedFromView(this, p)) this.world.addImpactSparks({ x: p.x, y: p.y + 1.4, z: p.z }, null, 0xfef9c3, 10);
       return;
     }
     if (kind === 'levitate') {
@@ -3409,6 +3411,8 @@ export class Game {
     }
     // Quem puxa ou mata com um tiro não vale além do alcance nem através da parede.
     if (weaponCfg.hitEffect === 'harpoon' || weaponCfg.lethal) pellets = admitHarpoonShot(this, shooterId, weaponCfg, pellets);
+    // Antes do dano: o acerto não tira a proteção de respawn de quem a explosão não pode cegar.
+    if (weaponCfg.hitEffect === 'flash') resolveFlashBurst(this, shooterId, weaponCfg, pellets);
     // As quicadas do raio são conferidas antes de qualquer efeito.
     if (weaponCfg.laser) pellets = admitLaserPellets(this, shooterId, weaponCfg, pellets);
     if (weaponCfg.fight) pellets = resolveFightShot(this, shooterId, weaponCfg, pellets);
@@ -3515,8 +3519,6 @@ export class Game {
       if (weaponCfg.hitEffect && victim?.alive && victim.health < healthBefore) {
         if (weaponCfg.hitEffect === 'reveal') {
           this._emitOddWeaponEffect({ kind: 'reveal', shooterId, targetId: victimId, weaponId: weaponCfg.id });
-        } else if (weaponCfg.hitEffect === 'flash') {
-          this._emitOddWeaponEffect({ kind: 'flash', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'harpoon') {
           this._emitOddWeaponEffect({ kind: 'harpoon', shooterId, targetId: victimId, weaponId: weaponCfg.id });
         } else if (weaponCfg.hitEffect === 'stun') {
