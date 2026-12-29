@@ -5426,7 +5426,7 @@ export class Game {
     const cfg = this.weapon.config;
     const skill = cfg.skill;
     if (!local || !cfg?.melee || this.coup.blocksActions) return;
-    if (!isSkill && isBoomerangAway(this, local.id, cfg.id)) return;
+    if (isBoomerangAway(this, local.id, cfg.id)) return;
     this.coup.playerFired(local.id);
 
     // Atacar encerra proteção de respawn

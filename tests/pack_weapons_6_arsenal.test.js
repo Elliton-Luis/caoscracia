@@ -114,7 +114,7 @@ for (const [id, expected] of Object.entries(TABLE)) {
 }
 
 test('T-56 tabela: as habilidades têm a recarga e o dano do contrato', () => {
-  assert.deepEqual([WEAPONS.boomerang?.skill.cooldown, WEAPONS.boomerang?.skill.damage], [4, 45]);
+  assert.deepEqual([WEAPONS.boomerang?.skill.cooldown, WEAPONS.boomerang?.skill.damage], [0, 45]);
   assert.deepEqual([WEAPONS.riot_shield?.skill.cooldown, WEAPONS.riot_shield?.skill.damage], [6, 40]);
 });
 

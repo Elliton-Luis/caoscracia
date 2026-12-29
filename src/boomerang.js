@@ -40,28 +40,45 @@ function buildMesh(weaponId, yaw) {
 }
 
 export function throwBoomerang(game, owner, cfg, direction) {
-  const flights = flightsOf(game);
   const length = Math.hypot(direction?.x, direction?.y, direction?.z);
-  if (flights.has(owner.id) || !(length > 0) || !Number.isFinite(length)) return;
-  const { holder: mesh, spinner } = buildMesh(cfg.id, owner.yaw);
+  if (!(length > 0) || !Number.isFinite(length)) return;
+  const order = {
+    weaponId: cfg.id, armed: false,
+    direction: { x: direction.x / length, y: direction.y / length, z: direction.z / length },
+  };
+  const current = flightsOf(game).get(owner.id);
+  // O convidado pega antes de o host ver a volta acabar: o pedido espera, sem encurtar o voo atual.
+  // Na ida ninguém pegou ainda, então o pedido não vale.
+  if (!current) launch(game, owner, order);
+  else if (current.returning) current.queued = order;
+}
+
+function launch(game, owner, { weaponId, armed, direction }) {
+  const { holder: mesh, spinner } = buildMesh(weaponId, owner.yaw);
   const position = computeEyePoint(owner);
   mesh.position?.set(position.x, position.y, position.z);
   game.scene?.add(mesh);
-  flights.set(owner.id, {
-    weaponId: cfg.id, deaths: owner.deaths, mesh, spinner, position, age: 0, traveled: 0, returning: false, armed: false,
-    direction: { x: direction.x / length, y: direction.y / length, z: direction.z / length },
+  flightsOf(game).set(owner.id, {
+    weaponId, deaths: owner.deaths, mesh, spinner, position, age: 0, traveled: 0, returning: false, armed,
+    direction: { ...direction },
     hits: [new Set(), new Set()], hitItems: new Set(),
   });
 }
 
 export function armBoomerang(game, ownerId) {
   const flight = game._boomerangs?.get(ownerId);
-  if (flight) flight.armed = true;
+  if (flight) (flight.queued ?? flight).armed = true;
 }
 
 function removeFlight(game, ownerId) {
   game._boomerangs.get(ownerId)?.mesh.removeFromParent?.();
   game._boomerangs.delete(ownerId);
+}
+
+// Voo que acabou com o dono vivo: o pedido que esperava sai agora.
+function finishFlight(game, owner, { queued }) {
+  removeFlight(game, owner.id);
+  if (queued) launch(game, owner, queued);
 }
 
 export function clearBoomerangs(game) {
@@ -129,16 +146,21 @@ function showHeldBoomerangs(game) {
 }
 
 export function stepBoomerangs(game, dt) {
-  for (const [ownerId, flight] of game._boomerangs ?? []) {
+  // Cópia: o voo que sai da fila começa a andar só no próximo passo.
+  for (const [ownerId, flight] of [...(game._boomerangs ?? [])]) {
     const owner = game.players.get(ownerId);
     flight.age += dt;
-    if (!owner?.alive || owner.deaths !== flight.deaths || flight.age > MAX_FLIGHT_SECONDS) {
+    if (!owner?.alive || owner.deaths !== flight.deaths) {
       removeFlight(game, ownerId);
+      continue;
+    }
+    if (flight.age > MAX_FLIGHT_SECONDS) {
+      finishFlight(game, owner, flight);
       continue;
     }
     const from = { ...flight.position };
     if (advance(game, flight, owner, dt)) {
-      removeFlight(game, ownerId);
+      finishFlight(game, owner, flight);
       continue;
     }
     flight.mesh.position?.set(flight.position.x, flight.position.y, flight.position.z);

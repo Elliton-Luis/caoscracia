@@ -445,7 +445,9 @@ test('os itens alternativos selecionados entram no arsenal com silhuetas própri
     const weapon = new Weapon(cfg);
     weapon.update(0.2);
     assert.equal(weapon.tryFire(true).fired, true);
-    if (cfg.melee) assert.ok(cfg.skill.cooldown > 0);
+    // Task 61: só o Bumerangue não tem recarga.
+    if (cfg.id === 'boomerang') assert.equal(cfg.skill.cooldown, 0);
+    else if (cfg.melee) assert.ok(cfg.skill.cooldown > 0, cfg.id);
   }
   assert.equal(silhouettes.size, ODD_WEAPONS.filter(({ id }) => !PACK_SIDEARMS.includes(id)).length);
 });

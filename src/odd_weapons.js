@@ -62,7 +62,7 @@ export const ODD_WEAPONS = [
 
   melee('boomerang', 71, 'Bumerangue', 'BUMERANGUE', 'Golpeia de perto ou arremessa: fere na ida e na volta',
     { damage: 34, range: 2.3 },
-    { name: 'Arremesso', type: 'boomerang', hostAims: true, damage: 45, range: 22, cooldown: 4, color: 0xf59e0b }),
+    { name: 'Arremesso', type: 'boomerang', hostAims: true, damage: 45, range: 22, cooldown: 0, color: 0xf59e0b }),
   { ...melee('riot_shield', 72, 'Escudo de Choque', 'ESCUDO', 'Para tiros pela frente (200 de vida) · Investida de 7 m',
     { damage: 30, range: 2.2, moveSpeedMult: 0.85, swingType: 'thrust' },
     { name: 'Investida', type: 'shield_charge', hostAims: true, damage: 40, range: 7, duration: 0.35, push: 22, cooldown: 6, color: 0x38bdf8 }),

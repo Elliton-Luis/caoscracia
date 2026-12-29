@@ -30,9 +30,10 @@ test('T-56 Nunca: o acerto de Bumerangue atrás da parede não vale', async (t) 
   assert.equal(game.health('a'), 500);
 });
 
-test('T-56 Nunca: cinco pedidos de arremesso dão no máximo dois acertos', async (t) => {
+// Task 61: sem recarga, cabem dois voos seguidos nos 3,3 s. Cada voo acerta no máximo duas vezes (34 cada).
+test('T-56 Nunca: cinco pedidos de arremesso juntos não ferem mais que dois arremessos seguidos', async (t) => {
   const game = await forge(t, 'boomerang', { times: 5 });
-  assert.equal(game.health('a'), 432);
+  assert.ok([432, 398, 364].includes(game.health('a')), `vida ${game.health('a')}`);
 });
 
 test('T-56 comp. 8 e Nunca: a investida forjada não fere quem está a 20 m', async (t) => {

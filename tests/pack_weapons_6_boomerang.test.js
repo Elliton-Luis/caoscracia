@@ -104,16 +104,12 @@ for (const [role, id] of ROLES) {
     assert.equal(game.health(), 474, 'a mão continua vazia');
   });
 
-  test(`T-56 tabela: o ${role} só arremessa de novo depois de 4 s`, async (t) => {
+  // Task 61: a recarga de 4 s saiu.
+  test(`T-56 tabela: o ${role} arremessa de novo assim que o Bumerangue volta`, async (t) => {
     const game = await ready(t, id);
     skill(game, id);
-    game.frames(seconds(3.6));
+    game.frames(seconds(2.2));
     game.heal(500);
-    skill(game, id);
-    game.frames(4);
-    assert.equal(game.health(), 500);
-    game.frames(seconds(0.6));
-    game.aim(0, 1.3, -30);
     skill(game, id);
     game.frames(FLIGHT);
     assert.equal(game.health(), 432);
