@@ -97,6 +97,8 @@ function createPeer(t, id, created) {
       joinRoom: async () => ({ roomCode: 'K7PM4', peerId: id, hostPeerId: 'a' }),
       broadcastEvent: (msg, except) => push(null, msg, except),
       sendEvent: (peerId, msg) => push(peerId, msg),
+      // Correção do voo: na rede real vai pelo canal de posições e chega como efeito de arma.
+      broadcastFlight: (msg) => push(null, msg),
     }),
     world: stub({
       hunter: null, company: null, hurricane: null, playerShadows: stub(), rockets: new Map(), grenades: new Map(),

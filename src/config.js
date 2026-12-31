@@ -22,7 +22,7 @@ export const SIMULATION = {
 };
 
 export const NETWORK = {
-  SYNC_RATE_HZ: 30,
+  SYNC_RATE_HZ: 20,
   INTERPOLATION_DELAY_MS: 80,
   MAX_SNAPSHOT_BUFFER: 20,
   ROOM_PREFIX: 'fps-p2p-',

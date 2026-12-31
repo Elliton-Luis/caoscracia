@@ -2703,7 +2703,8 @@ export class Game {
       case MSG.PONG: {
         this._lastPingMs = Math.round(performance.now() - msg.t);
         const label = this.isHost ? 'Adversário conectado' : 'Conectado ao host';
-        this._setPassiveStatus(`${label} · ${this._lastPingMs} ms`);
+        const loss = this.net.lossPercent?.(peerId) ?? 0;
+        this._setPassiveStatus(`${label} · ${this._lastPingMs} ms${loss > 3 ? ` · perda ${loss}%` : ''}`);
         break;
       }
     }
@@ -4815,14 +4816,15 @@ export class Game {
       }
     }
 
-    if (this.syncScheduler.shouldSend(dt) && this.net.hasConnectedPeers()) {
+    if (this.net.hasConnectedPeers()) {
       const stateMsg = createStateMessage(local.id, local.getStateSnapshot());
       stateMsg.ruleVoteId = this._ruleVoteState?.id;
       stateMsg.warpId = local.warpId;
       if (this.isHost && this.world.hurricane) stateMsg.hurricaneTime = this.world.hurricane.travelTime;
       if (this.isHost && this.world.hunter) stateMsg.hunterPose = this.world.hunter.snapshot();
       if (this.isHost && this.world.company) stateMsg.companyPose = this.world.company.snapshot();
-      this.net.broadcastState(stateMsg);
+      if (this.syncScheduler.shouldSend(dt, stateMsg)) this.net.broadcastState(stateMsg);
+      this.net.flushStates?.();
     }
 
     this._pingTimer += dt;
@@ -6275,6 +6277,11 @@ export class Game {
       if (p.isLocal) continue;
       const sampled = this.interpolator.sample(p.id, nowMs);
       if (sampled) {
+        const { anchor } = sampled;
+        // A previsão sem posição nova não atravessa parede.
+        if (anchor && !hasLineOfSight(anchor.x, anchor.y + 0.9, anchor.z, sampled.x, sampled.y + 0.9, sampled.z, colliders)) {
+          Object.assign(sampled, anchor);
+        }
         p.x = sampled.x;
         p.y = sampled.y;
         p.z = sampled.z;
